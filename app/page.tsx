@@ -1,68 +1,977 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+import { useEffect, useState, useTransition, useCallback } from "react";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+interface EnrichedData {
+  id: string;
+  tickers: string[];
+  sector: string;
+  sentiment_score: number;
+  category: string;
+  summary: string;
+  enriched_at: string;
+}
+
+interface RawEvent {
+  id: string;
+  source: string;
+  category: string;
+  headline: string;
+  body: string | null;
+  url: string | null;
+  meta: Record<string, unknown>;
+  published_at: string;
+  ingested_at: string;
+  enriched_events?: EnrichedData[];
+}
+
+interface OutcomeData {
+  id: string;
+  acted_on: boolean;
+  outcome: "win" | "loss" | "neutral" | "no_action" | "pending";
+  notes: string | null;
+  pnl_percent: number | null;
+  updated_at: string;
+}
+
+interface SignalItem {
+  id: string;
+  event_a_id: string;
+  event_b_id: string;
+  similarity_score: number;
+  confidence: number;
+  mechanism: string;
+  instruments_affected: string[];
+  deep_writeup: string | null;
+  created_at: string;
+  event_a?: {
+    headline: string;
+    published_at: string;
+    source: string;
+    category: string;
+    enriched_events?: { summary: string; sentiment_score: number; tickers: string[] }[];
+  };
+  event_b?: {
+    headline: string;
+    published_at: string;
+    source: string;
+    category: string;
+    enriched_events?: { summary: string; sentiment_score: number; tickers: string[] }[];
+  };
+  outcomes?: OutcomeData[];
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function timeAgo(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  const diffMs = now - then;
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+function getSourceStyle(source: string): { bg: string; text: string; label: string } {
+  switch (source) {
+    case "rss":
+      return { bg: "bg-blue-500/15 border-blue-500/30", text: "text-blue-400", label: "NEWS" };
+    case "delta_exchange":
+      return { bg: "bg-amber-500/15 border-amber-500/30", text: "text-amber-400", label: "DELTA" };
+    case "coingecko":
+      return { bg: "bg-emerald-500/15 border-emerald-500/30", text: "text-emerald-400", label: "GECKO" };
+    case "eia":
+      return { bg: "bg-green-500/15 border-green-500/30", text: "text-green-400", label: "EIA" };
+    case "newsapi":
+      return { bg: "bg-indigo-500/15 border-indigo-500/30", text: "text-indigo-400", label: "NEWS" };
+    default:
+      return { bg: "bg-slate-500/15 border-slate-500/30", text: "text-slate-400", label: source.toUpperCase() };
+  }
+}
+
+function getSectorStyle(category: string): { emoji: string; color: string; label: string } {
+  if (category === "crypto") return { emoji: "₿", color: "text-amber-400", label: "Crypto" };
+  if (category === "crude_oil") return { emoji: "🛢️", color: "text-orange-400", label: "Crude Oil" };
+  if (category === "natural_gas") return { emoji: "🔥", color: "text-sky-400", label: "Natural Gas" };
+  if (category === "equities" || category === "equities_india") return { emoji: "📈", color: "text-emerald-400", label: "Equities" };
+  return { emoji: "📊", color: "text-slate-400", label: category.replace("_", " ") };
+}
+
+function getEventTypeIcon(meta: Record<string, unknown>): string {
+  const t = meta?.event_type as string;
+  if (t === "price_move") return meta?.direction === "Breakout" ? "📈" : "📉";
+  if (t === "volume_spike") return "🔥";
+  if (t === "oi_change") return "📊";
+  if (t === "funding_extreme") return parseFloat(String(meta?.funding_rate ?? 0)) > 0 ? "🟢" : "🔴";
+  return "📋";
+}
+
+function isNewsEvent(evt: RawEvent): boolean {
+  return evt.source === "rss" || evt.source === "newsapi";
+}
+
+function isBaselineEvent(evt: RawEvent): boolean {
+  return (evt.meta as Record<string, unknown>)?.event_type === "baseline";
+}
+
+const DEFAULT_WATCHLIST = ["WTI", "BRENT", "NG", "NIFTY", "SENSEX", "BTC", "ETH", "CL", "SOL", "XRP"];
+
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
+export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState<"signals" | "feed" | "watchlist" | "history">("feed");
+  const [sectorFilter, setSectorFilter] = useState<string>("all");
+  const [selectedWatchlistTicker, setSelectedWatchlistTicker] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const [events, setEvents] = useState<RawEvent[]>([]);
+  const [signals, setSignals] = useState<SignalItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedSignal, setSelectedSignal] = useState<SignalItem | null>(null);
+
+  const [isPending, startTransition] = useTransition();
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
+
+  const [editingOutcomeId, setEditingOutcomeId] = useState<string | null>(null);
+  const [outcomeForm, setOutcomeForm] = useState<{
+    acted_on: boolean;
+    outcome: string;
+    notes: string;
+    pnl_percent: string;
+  }>({ acted_on: false, outcome: "no_action", notes: "", pnl_percent: "" });
+
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [eventsRes, signalsRes] = await Promise.all([
+        fetch("/api/events?limit=100"),
+        fetch("/api/signals?limit=50"),
+      ]);
+      const eventsData = await eventsRes.json();
+      const signalsData = await signalsRes.json();
+      if (eventsData.events) setEvents(eventsData.events);
+      if (signalsData.signals) setSignals(signalsData.signals);
+    } catch (err) {
+      console.error("Failed to load dashboard data", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, [fetchData]);
+
+  const runPipelineAction = (endpoint: string, label: string) => {
+    startTransition(async () => {
+      setActionStatus(`Running ${label}...`);
+      try {
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        let summaryMsg = `${label} finished!`;
+        if (data.new_connections_saved !== undefined) {
+          summaryMsg = `Connector: ${data.evaluated_pairs ?? 0} pairs → ${data.new_connections_saved} connections found`;
+        } else if (data.embedded !== undefined) {
+          summaryMsg = `Embedded ${data.embedded} events into vector memory`;
+        } else if (data.enriched !== undefined) {
+          summaryMsg = `Enriched ${data.enriched} events with AI analysis`;
+        } else if (data.results?.market_events) {
+          const me = data.results.market_events;
+          const news = data.results.crypto_news;
+          const types = (me.event_types || []).filter((t: string) => t !== "baseline");
+          summaryMsg = `Crypto: ${me.events_detected} events (${types.length > 0 ? types.join(", ") : "baselines"}) + ${news?.articles_fetched ?? 0} news`;
+        } else if (data.results?.commodity_news || data.results?.crude_oil) {
+          const count = data.results?.commodity_news?.articles_fetched ?? 0;
+          summaryMsg = `Commodities: ${count} media reports + crude oil & gas data updated`;
+        } else if (data.results?.crude_oil) {
+          summaryMsg = `EIA: Crude oil & natural gas data updated`;
+        }
+        setActionStatus(summaryMsg);
+        fetchData();
+      } catch (err) {
+        setActionStatus(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      setTimeout(() => setActionStatus(null), 8000);
+    });
+  };
+
+  const saveOutcome = async (connectionId: string) => {
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connection_id: connectionId, ...outcomeForm }),
+      });
+      if (res.ok) {
+        setEditingOutcomeId(null);
+        fetchData();
+      }
+    } catch (err) {
+      console.error("Failed to save feedback", err);
+    }
+  };
+
+  // ── Filtered data ──
+
+  const displayEvents = events.filter((e) => !isBaselineEvent(e));
+
+  const sectorFiltered = displayEvents.filter((e) => {
+    if (sectorFilter === "all") return true;
+    if (sectorFilter === "energy") {
+      return (
+        e.category === "crude_oil" ||
+        e.category === "natural_gas" ||
+        e.category === "commodities"
+      );
+    }
+    return e.category === sectorFilter;
+  });
+
+  const searchFiltered = sectorFiltered.filter((e) => {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      e.headline?.toLowerCase().includes(q) ||
+      e.enriched_events?.[0]?.summary?.toLowerCase().includes(q) ||
+      e.body?.toLowerCase().includes(q)
+    );
+  });
+
+  const newsEvents = searchFiltered.filter(isNewsEvent);
+  const marketEvents = searchFiltered.filter((e) => !isNewsEvent(e));
+
+  const highConfidenceSignals = signals.filter((s) => s.confidence >= 70);
+
+  const watchlistSignals = signals.filter((s) => {
+    if (!selectedWatchlistTicker) {
+      return s.instruments_affected?.some((inst) =>
+        DEFAULT_WATCHLIST.includes(inst.toUpperCase())
+      );
+    }
+    return s.instruments_affected?.some(
+      (inst) => inst.toUpperCase() === selectedWatchlistTicker.toUpperCase()
+    );
+  });
+
+  // ── Sentiment badge ──
+  const sentimentBadge = (score?: number) => {
+    if (score === undefined || score === null) return null;
+    if (score > 0.2)
+      return (
+        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+          ▲ Bullish
+        </span>
+      );
+    if (score < -0.2)
+      return (
+        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/25">
+          ▼ Bearish
+        </span>
+      );
+    return (
+      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-500/15 text-slate-400 border border-slate-500/25">
+        — Neutral
+      </span>
+    );
+  };
+
+  // ── Confidence bar ──
+  const confidenceBar = (confidence: number) => {
+    const color =
+      confidence >= 85
+        ? "bg-gradient-to-r from-rose-500 to-orange-400"
+        : confidence >= 70
+        ? "bg-gradient-to-r from-cyan-500 to-blue-400"
+        : "bg-slate-600";
+    return (
+      <div className="flex items-center gap-2">
+        <div className="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div className={`h-full rounded-full ${color}`} style={{ width: `${confidence}%` }} />
+        </div>
+        <span
+          className={`text-xs font-mono font-bold ${
+            confidence >= 85 ? "text-rose-400" : confidence >= 70 ? "text-cyan-400" : "text-slate-400"
+          }`}
+        >
+          {confidence}%
+        </span>
+      </div>
+    );
+  };
+
+function getOutletStyle(feedName?: string): { bg: string; text: string; border: string; label: string } {
+  const f = (feedName || "").toLowerCase();
+  if (f.includes("coindesk")) {
+    return { bg: "bg-sky-500/15", text: "text-sky-400", border: "border-sky-500/30", label: "COINDESK" };
+  }
+  if (f.includes("cointelegraph")) {
+    return { bg: "bg-amber-500/15", text: "text-amber-400", border: "border-amber-500/30", label: "COINTELEGRAPH" };
+  }
+  if (f.includes("decrypt")) {
+    return { bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30", label: "DECRYPT" };
+  }
+  if (f.includes("cryptoslate")) {
+    return { bg: "bg-purple-500/15", text: "text-purple-400", border: "border-purple-500/30", label: "CRYPTOSLATE" };
+  }
+  if (f.includes("bitcoin magazine") || f.includes("bitcoin")) {
+    return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "BTC MAGAZINE" };
+  }
+  if (f.includes("oilprice")) {
+    return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "OILPRICE.COM" };
+  }
+  if (f.includes("rigzone")) {
+    return { bg: "bg-cyan-500/15", text: "text-cyan-400", border: "border-cyan-500/30", label: "RIGZONE" };
+  }
+  if (f.includes("mining")) {
+    return { bg: "bg-yellow-500/15", text: "text-yellow-400", border: "border-yellow-500/30", label: "MINING.COM" };
+  }
+  return { bg: "bg-blue-500/15", text: "text-blue-400", border: "border-blue-500/30", label: feedName?.toUpperCase() || "NEWS" };
+}
+
+  // ── Event card (shared) ──
+  const renderNewsCard = (evt: RawEvent) => {
+    const enrichment = evt.enriched_events?.[0];
+    const meta = (evt.meta || {}) as Record<string, unknown>;
+    const feedName = (meta.feed_name as string) || "Crypto News";
+    const author = meta.author as string | undefined;
+    const tags = (meta.tags as string[]) || [];
+    const outlet = getOutletStyle(feedName);
+
+    return (
+      <article
+        key={evt.id}
+        className="glass-panel glass-panel-hover rounded-xl p-4 border border-white/8 space-y-2.5 transition-all"
+      >
+        {/* Top meta row: Outlet brand badge, author, time, sentiment */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span
+              className={`px-2 py-0.5 text-[9px] font-mono font-bold uppercase rounded-md border ${outlet.bg} ${outlet.text} ${outlet.border}`}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
+              {outlet.label}
+            </span>
+            {author && (
+              <span className="text-[10px] text-slate-400 font-medium">
+                by {author}
+              </span>
+            )}
+            <span className="text-[10px] text-slate-500 font-mono">
+              • {timeAgo(evt.published_at)}
+            </span>
+          </div>
+          {enrichment && sentimentBadge(enrichment.sentiment_score)}
+        </div>
+
+        {/* Headline: Clickable link */}
+        <h3 className="text-[13px] sm:text-sm font-semibold text-slate-100 leading-snug">
+          {evt.url ? (
             <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              href={evt.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-cyan-300 transition-colors inline-flex items-center gap-1 group"
             >
-              Learning
-            </a>{" "}
-            center.
+              <span>{evt.headline}</span>
+              <span className="opacity-0 group-hover:opacity-100 text-xs text-cyan-400 transition-opacity">↗</span>
+            </a>
+          ) : (
+            evt.headline
+          )}
+        </h3>
+
+        {/* What Media Says / Article Excerpt */}
+        {evt.body && (
+          <p className="text-[12px] text-slate-300/85 leading-relaxed border-l-2 border-slate-700/60 pl-2.5">
+            {evt.body}
           </p>
+        )}
+
+        {/* AI Analysis Box (if enriched) */}
+        {enrichment?.summary && (
+          <div className="p-2.5 rounded-lg bg-cyan-950/40 border border-cyan-500/20 text-[11px] text-cyan-200/90 leading-relaxed">
+            <span className="font-bold text-cyan-400 text-[9px] font-mono uppercase mr-1">
+              💡 AI Significance:
+            </span>
+            {enrichment.summary}
+          </div>
+        )}
+
+        {/* Tags / Topics & Read Full Link */}
+        <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="px-1.5 py-0.5 text-[9px] font-mono text-slate-400 bg-slate-800/80 rounded border border-white/5"
+              >
+                #{tag}
+              </span>
+            ))}
+            {enrichment?.tickers?.slice(0, 3).map((t) => (
+              <span
+                key={t}
+                className="px-1.5 py-0.5 text-[9px] font-mono font-bold text-amber-400 bg-amber-500/10 rounded border border-amber-500/20"
+              >
+                ${t}
+              </span>
+            ))}
+          </div>
+
+          {evt.url && (
+            <a
+              href={evt.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-medium text-cyan-400 hover:text-cyan-300 transition-colors"
+            >
+              Read full article on {outlet.label} →
+            </a>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </article>
+    );
+  };
+
+
+  const renderMarketCard = (evt: RawEvent) => {
+    const src = getSourceStyle(evt.source);
+    const enrichment = evt.enriched_events?.[0];
+    const icon = getEventTypeIcon(evt.meta);
+    const sector = getSectorStyle(evt.category);
+    const eventType = (evt.meta as Record<string, unknown>)?.event_type as string;
+
+    return (
+      <div
+        key={evt.id}
+        className="glass-panel glass-panel-hover rounded-lg p-3.5 border border-white/5 space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-sm">{icon}</span>
+            <span
+              className={`px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded border ${src.bg} ${src.text}`}
+            >
+              {src.label}
+            </span>
+            <span className={`text-[9px] font-mono uppercase ${sector.color}`}>
+              {sector.label}
+            </span>
+            {eventType && eventType !== "baseline" && (
+              <span className="px-1.5 py-0.5 text-[9px] font-mono uppercase rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                {eventType.replace("_", " ")}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] text-slate-500">{timeAgo(evt.published_at)}</span>
         </div>
+
+        <h3 className="text-[13px] font-semibold text-slate-100 leading-snug">{evt.headline}</h3>
+
+        {evt.body && (
+          <p className="text-[11px] text-slate-400 leading-relaxed">{evt.body}</p>
+        )}
+
+        {enrichment?.summary && (
+          <p className="text-[11px] text-cyan-300/80 leading-relaxed">
+            <span className="font-mono text-[9px] text-cyan-500 mr-1">AI:</span>
+            {enrichment.summary}
+          </p>
+        )}
+
+        <div className="flex items-center gap-2 pt-0.5">
+          {enrichment && sentimentBadge(enrichment.sentiment_score)}
+          {enrichment?.tickers?.map((t) => (
+            <span
+              key={t}
+              className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 rounded border border-amber-500/20"
+            >
+              ${t}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // ── Render ──
+  return (
+    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col selection:bg-cyan-500/30">
+      {/* ═══ HEADER ═══ */}
+      <header className="border-b border-white/10 bg-[#0c1222]/80 backdrop-blur sticky top-0 z-40 px-6 py-3">
+        <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-mono font-bold text-slate-950 text-sm">
+              NB
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-tight text-white">NexBrief</h1>
+              <p className="text-[10px] text-slate-500">Finance Intelligence Engine</p>
+            </div>
+          </div>
+
+          {/* Pipeline Buttons */}
+          <div className="flex items-center gap-1.5">
+            {[
+              { endpoint: "/api/ingest/eia", label: "Commodities", icon: "🛢️", style: "text-green-400 border-green-500/30" },
+              { endpoint: "/api/ingest/crypto", label: "Crypto", icon: "₿", style: "text-amber-400 border-amber-500/30" },
+              { endpoint: "/api/enrich", label: "Enrich", icon: "🧠", style: "text-cyan-400 border-cyan-500/30" },
+              { endpoint: "/api/embed", label: "Embed", icon: "🧬", style: "text-purple-400 border-purple-500/30" },
+              { endpoint: "/api/connect", label: "Connect", icon: "✨", style: "text-cyan-300 border-cyan-400/40 font-semibold bg-cyan-500/10" },
+            ].map((btn) => (
+              <button
+                key={btn.endpoint}
+                onClick={() => runPipelineAction(btn.endpoint, btn.label)}
+                disabled={isPending}
+                className={`px-2.5 py-1.5 text-[11px] font-medium bg-slate-800/80 hover:bg-slate-700 active:scale-95 border rounded-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${btn.style}`}
+              >
+                <span>{btn.icon}</span>
+                <span className="hidden sm:inline">{btn.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Status Bar */}
+        {actionStatus && (
+          <div className="max-w-[1400px] mx-auto mt-2 px-3 py-1.5 bg-cyan-950/60 border border-cyan-500/30 rounded text-xs text-cyan-300 font-mono flex items-center justify-between">
+            <span>{actionStatus}</span>
+            <span className="animate-pulse">●</span>
+          </div>
+        )}
+      </header>
+
+      {/* ═══ NAV + SEARCH ═══ */}
+      <div className="border-b border-white/5 bg-[#0a0f1d] px-6 py-2">
+        <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
+          <nav className="flex items-center gap-1">
+            {[
+              { key: "feed" as const, label: "Live Feed", count: displayEvents.length },
+              { key: "signals" as const, label: "Signals", count: highConfidenceSignals.length },
+              { key: "watchlist" as const, label: "Watchlist", count: watchlistSignals.length },
+              { key: "history" as const, label: "History", count: signals.length },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-3 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer flex items-center gap-1.5 ${
+                  activeTab === tab.key
+                    ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                    : "text-slate-500 hover:text-slate-300"
+                }`}
+              >
+                {tab.label}
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono ${
+                    activeTab === tab.key ? "bg-cyan-400/20 text-cyan-300" : "bg-slate-800 text-slate-500"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          <input
+            type="text"
+            placeholder="Search events, tickers..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="bg-slate-900/80 border border-white/10 rounded-md px-3 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 w-56"
+          />
+        </div>
+      </div>
+
+      {/* ═══ MAIN ═══ */}
+      <main className="max-w-[1400px] mx-auto w-full px-6 py-5 flex-1">
+        {loading && events.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-500">
+            <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs font-mono">Loading market intelligence...</p>
+          </div>
+        ) : (
+          <>
+            {/* ════════════ LIVE FEED (2-column) ════════════ */}
+            {activeTab === "feed" && (
+              <div className="space-y-4">
+                {/* Sector Filters */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5">
+                    {[
+                      { key: "all", label: "All" },
+                      { key: "crypto", label: "₿ Crypto" },
+                      { key: "energy", label: "🛢️ Commodities / Energy" },
+                      { key: "equities", label: "📈 Equities" },
+                    ].map((s) => (
+                      <button
+                        key={s.key}
+                        onClick={() => setSectorFilter(s.key)}
+                        className={`px-3 py-1 text-[11px] rounded-md font-medium transition cursor-pointer ${
+                          sectorFilter === s.key
+                            ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                            : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-slate-600 font-mono">
+                    {newsEvents.length} news · {marketEvents.length} alerts
+                  </span>
+                </div>
+
+                {/* 2-Column Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* LEFT: News */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 pb-1">
+                      <span className="text-[10px] font-mono uppercase font-bold text-blue-400 tracking-wider">
+                        📰 Market News
+                      </span>
+                      <div className="flex-1 h-px bg-blue-500/20" />
+                      <span className="text-[10px] text-slate-600 font-mono">{newsEvents.length}</span>
+                    </div>
+
+                    {newsEvents.length === 0 ? (
+                      <div className="glass-panel rounded-lg p-8 text-center">
+                        <p className="text-xs text-slate-500">No news articles yet. Run ₿ Crypto ingest.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
+                        {newsEvents.map(renderNewsCard)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* RIGHT: Market Alerts */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 pb-1">
+                      <span className="text-[10px] font-mono uppercase font-bold text-amber-400 tracking-wider">
+                        📊 Market Alerts
+                      </span>
+                      <div className="flex-1 h-px bg-amber-500/20" />
+                      <span className="text-[10px] text-slate-600 font-mono">{marketEvents.length}</span>
+                    </div>
+
+                    {marketEvents.length === 0 ? (
+                      <div className="glass-panel rounded-lg p-8 text-center">
+                        <p className="text-xs text-slate-500">No market alerts detected yet.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
+                        {marketEvents.map(renderMarketCard)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ════════════ SIGNALS RADAR ════════════ */}
+            {activeTab === "signals" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">High-Confidence Signals</h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Connections found by vector similarity + DeepSeek reasoning (≥70% confidence)
+                    </p>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    {highConfidenceSignals.length} actionable
+                  </span>
+                </div>
+
+                {highConfidenceSignals.length === 0 ? (
+                  <div className="glass-panel rounded-xl p-12 text-center space-y-3">
+                    <div className="text-3xl">📡</div>
+                    <h3 className="text-sm font-semibold text-slate-200">No Signals Yet</h3>
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                      Run the pipeline: Ingest → Enrich → Embed → Connect Dots
+                    </p>
+                    <button
+                      onClick={() => runPipelineAction("/api/connect", "Connect")}
+                      className="px-4 py-2 text-xs font-semibold bg-cyan-500 text-slate-950 rounded-md hover:bg-cyan-400 transition cursor-pointer"
+                    >
+                      Run Connector
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {highConfidenceSignals.map((sig) => {
+                      const sectorA = getSectorStyle(sig.event_a?.category || "");
+                      const sectorB = getSectorStyle(sig.event_b?.category || "");
+
+                      return (
+                        <div
+                          key={sig.id}
+                          className="glass-panel rounded-xl p-5 border border-white/8 space-y-4"
+                          onClick={() => setSelectedSignal(selectedSignal?.id === sig.id ? null : sig)}
+                        >
+                          {/* Signal Header */}
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-2 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {confidenceBar(sig.confidence)}
+                                {sig.instruments_affected?.map((inst) => (
+                                  <span
+                                    key={inst}
+                                    className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                  >
+                                    ${inst}
+                                  </span>
+                                ))}
+                                <span className="text-[10px] text-slate-600 font-mono">
+                                  {timeAgo(sig.created_at)}
+                                </span>
+                              </div>
+
+                              <p className="text-[13px] font-semibold text-slate-100 leading-snug">
+                                {sig.mechanism}
+                              </p>
+                            </div>
+
+                            {/* Outcome */}
+                            <div className="flex flex-col items-end gap-1.5">
+                              {sig.outcomes && sig.outcomes.length > 0 ? (
+                                <span
+                                  className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold capitalize ${
+                                    sig.outcomes[0].outcome === "win"
+                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                      : sig.outcomes[0].outcome === "loss"
+                                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                      : "bg-slate-800 text-slate-300 border border-white/10"
+                                  }`}
+                                >
+                                  {sig.outcomes[0].outcome}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingOutcomeId(sig.id);
+                                    setOutcomeForm({ acted_on: true, outcome: "win", notes: "", pnl_percent: "" });
+                                  }}
+                                  className="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/20 rounded transition cursor-pointer"
+                                >
+                                  + Log Outcome
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Deep Writeup */}
+                          {sig.deep_writeup && (
+                            <div className="p-3 rounded-lg bg-cyan-950/30 border border-cyan-500/15 text-[11px] text-cyan-200/90 leading-relaxed">
+                              <span className="font-bold text-cyan-400 text-[9px] font-mono uppercase block mb-1">
+                                Deep Analysis:
+                              </span>
+                              {sig.deep_writeup}
+                            </div>
+                          )}
+
+                          {/* Linked Events */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {[
+                              { label: "Event A", data: sig.event_a, sector: sectorA },
+                              { label: "Event B", data: sig.event_b, sector: sectorB },
+                            ].map(({ label, data, sector }) => (
+                              <div
+                                key={label}
+                                className="p-3 rounded-lg bg-slate-900/50 border border-white/5 text-xs space-y-1"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className={`text-[9px] font-mono font-bold uppercase ${sector.color}`}>
+                                    {sector.emoji} {label}
+                                  </span>
+                                  <span className="text-[9px] text-slate-600">
+                                    {data?.published_at?.slice(0, 10)}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] font-medium text-slate-200">
+                                  {data?.enriched_events?.[0]?.summary || data?.headline || label}
+                                </p>
+                                {data?.enriched_events?.[0] &&
+                                  sentimentBadge(data.enriched_events[0].sentiment_score)}
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Feedback Form */}
+                          {editingOutcomeId === sig.id && (
+                            <div
+                              className="p-4 rounded-lg bg-slate-900 border border-cyan-500/30 space-y-3"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center justify-between">
+                                <h4 className="text-[11px] font-bold text-white font-mono uppercase">
+                                  Trade Outcome Log
+                                </h4>
+                                <button onClick={() => setEditingOutcomeId(null)} className="text-xs text-slate-400 hover:text-white cursor-pointer">✕</button>
+                              </div>
+                              <div className="grid grid-cols-3 gap-3">
+                                <div>
+                                  <label className="text-[9px] text-slate-500 uppercase block mb-1">Acted On?</label>
+                                  <select
+                                    value={outcomeForm.acted_on ? "yes" : "no"}
+                                    onChange={(e) => setOutcomeForm({ ...outcomeForm, acted_on: e.target.value === "yes" })}
+                                    className="w-full bg-slate-800 border border-white/10 rounded px-2 py-1 text-xs text-slate-200"
+                                  >
+                                    <option value="yes">Yes</option>
+                                    <option value="no">No</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="text-[9px] text-slate-500 uppercase block mb-1">Outcome</label>
+                                  <select
+                                    value={outcomeForm.outcome}
+                                    onChange={(e) => setOutcomeForm({ ...outcomeForm, outcome: e.target.value })}
+                                    className="w-full bg-slate-800 border border-white/10 rounded px-2 py-1 text-xs text-slate-200"
+                                  >
+                                    <option value="win">Win</option>
+                                    <option value="loss">Loss</option>
+                                    <option value="neutral">Neutral</option>
+                                    <option value="no_action">No Action</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="text-[9px] text-slate-500 uppercase block mb-1">PnL %</label>
+                                  <input
+                                    type="number"
+                                    placeholder="+4.5"
+                                    value={outcomeForm.pnl_percent}
+                                    onChange={(e) => setOutcomeForm({ ...outcomeForm, pnl_percent: e.target.value })}
+                                    className="w-full bg-slate-800 border border-white/10 rounded px-2 py-1 text-xs text-slate-200"
+                                  />
+                                </div>
+                              </div>
+                              <input
+                                type="text"
+                                placeholder="Notes..."
+                                value={outcomeForm.notes}
+                                onChange={(e) => setOutcomeForm({ ...outcomeForm, notes: e.target.value })}
+                                className="w-full bg-slate-800 border border-white/10 rounded px-2 py-1 text-xs text-slate-200"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button onClick={() => setEditingOutcomeId(null)} className="px-3 py-1 text-xs text-slate-400 hover:text-white cursor-pointer">
+                                  Cancel
+                                </button>
+                                <button
+                                  onClick={() => saveOutcome(sig.id)}
+                                  className="px-4 py-1 text-xs font-semibold bg-emerald-500 text-slate-950 rounded hover:bg-emerald-400 transition cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ════════════ WATCHLIST ════════════ */}
+            {activeTab === "watchlist" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    onClick={() => setSelectedWatchlistTicker(null)}
+                    className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${
+                      selectedWatchlistTicker === null
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                        : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
+                    }`}
+                  >
+                    ALL
+                  </button>
+                  {DEFAULT_WATCHLIST.map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setSelectedWatchlistTicker(t)}
+                      className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${
+                        selectedWatchlistTicker === t
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                          : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
+                      }`}
+                    >
+                      ${t}
+                    </button>
+                  ))}
+                </div>
+
+                {watchlistSignals.length === 0 ? (
+                  <div className="glass-panel rounded-xl p-12 text-center">
+                    <p className="text-xs text-slate-500">No active signals for selected watchlist</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {watchlistSignals.map((sig) => (
+                      <div key={sig.id} className="glass-panel rounded-lg p-4 border border-white/5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {confidenceBar(sig.confidence)}
+                            {sig.instruments_affected?.map((i) => (
+                              <span key={i} className="px-1.5 py-0.5 text-[10px] font-mono bg-amber-500/10 text-amber-400 rounded">
+                                ${i}
+                              </span>
+                            ))}
+                          </div>
+                          <span className="text-[10px] text-slate-600 font-mono">{timeAgo(sig.created_at)}</span>
+                        </div>
+                        <p className="text-[12px] text-slate-200 leading-relaxed">{sig.mechanism}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ════════════ HISTORY ════════════ */}
+            {activeTab === "history" && (
+              <div className="space-y-4">
+                <h2 className="text-sm font-bold text-white">
+                  Connection Archive ({signals.length} total)
+                </h2>
+                <div className="space-y-2">
+                  {signals.map((sig) => (
+                    <div
+                      key={sig.id}
+                      className="glass-panel rounded-lg p-3.5 border border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 flex-1">
+                        <div className="flex items-center gap-2">
+                          {confidenceBar(sig.confidence)}
+                          {sig.instruments_affected?.map((inst) => (
+                            <span key={inst} className="text-[10px] text-amber-400 font-mono">${inst}</span>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-slate-300">{sig.mechanism}</p>
+                      </div>
+                      <span className="text-[10px] text-slate-600 font-mono">{timeAgo(sig.created_at)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </main>
     </div>
   );

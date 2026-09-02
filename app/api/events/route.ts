@@ -1,0 +1,47 @@
+import { NextRequest } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const category = searchParams.get("category");
+  const limit = parseInt(searchParams.get("limit") || "50", 10);
+
+  let query = supabaseAdmin
+    .from("raw_events")
+    .select(`
+      id,
+      source,
+      category,
+      headline,
+      body,
+      url,
+      meta,
+      published_at,
+      ingested_at,
+      enriched_events (
+        id,
+        tickers,
+        sector,
+        sentiment_score,
+        category,
+        summary,
+        enriched_at
+      )
+    `)
+    .order("published_at", { ascending: false })
+    .limit(limit);
+
+  if (category && category !== "all") {
+    query = query.eq("category", category);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+
+  return Response.json({ events: data || [] });
+}

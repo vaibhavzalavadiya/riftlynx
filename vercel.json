@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/ingest/eia",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/ingest/crypto",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/enrich",
+      "schedule": "2/10 * * * *"
+    }
+  ]
+}
