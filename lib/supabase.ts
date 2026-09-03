@@ -1,27 +1,43 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+
+let _supabaseAdmin: SupabaseClient | null = null;
 
 /**
  * Server-side Supabase client for backend operations (ingestion, cron jobs).
  * Uses the service-role key — never expose this on the client side.
+ * Lazily initialized so Next.js build-time page collection on Vercel
+ * doesn't throw when environment variables are missing during static analysis.
  */
-function getSupabaseAdmin() {
+export function getSupabaseAdmin(): SupabaseClient {
+  if (_supabaseAdmin) return _supabaseAdmin;
+
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !key) {
     throw new Error(
       "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables. " +
-        "Copy .env.local.example to .env.local and fill in your Supabase credentials."
+        "Ensure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are configured in your Vercel Project Settings or .env.local file."
     );
   }
 
-  return createClient(url, key, {
+  _supabaseAdmin = createClient(url, key, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
     },
   });
+
+  return _supabaseAdmin;
 }
 
-// Singleton — reused across requests in the same server instance
-export const supabaseAdmin = getSupabaseAdmin();
+// Lazy Proxy singleton — reused across requests in the same server instance
+// without triggering initialization during module evaluation / build time.
+export const supabaseAdmin = new Proxy({} as SupabaseClient, {
+  get(_target, prop, receiver) {
+    const client = getSupabaseAdmin();
+    const value = Reflect.get(client, prop, receiver);
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
+
