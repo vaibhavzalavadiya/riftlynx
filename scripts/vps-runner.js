@@ -1,0 +1,195 @@
+/**
+ * NexBrief 24/7 Autonomous Pipeline Runner
+ * Runs under PM2 on the Ubuntu VPS.
+ * Periodically triggers ingestion, enrichment, embedding, and market connection engines.
+ */
+
+const http = require("http");
+
+const BASE_URL = process.env.APP_URL || "http://localhost:3000";
+const CRON_SECRET = process.env.CRON_SECRET || "nexbrief-local-dev-secret";
+
+// Scheduling Intervals
+const INGEST_INTERVAL_MS = 5 * 60 * 1000;   // Ingest every 5 minutes
+const ENRICH_INTERVAL_MS = 5 * 60 * 1000;   // Enrich every 5 minutes
+const CONNECT_INTERVAL_MS = 10 * 60 * 1000; // Connect dots every 10 minutes
+
+function log(msg) {
+  const time = new Date().toISOString().replace("T", " ").substring(0, 19);
+  console.log(`[${time}] ${msg}`);
+}
+
+function fetchEndpoint(path) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(path, BASE_URL);
+    const options = {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${CRON_SECRET}`,
+        "User-Agent": "NexBrief-Daemon/1.0",
+      },
+      timeout: 120000, // 2-minute timeout for LLM calls
+    };
+
+    const req = http.request(url, options, (res) => {
+      let body = "";
+      res.on("data", (chunk) => (body += chunk));
+      res.on("end", () => {
+        try {
+          const json = JSON.parse(body);
+          resolve({ status: res.statusCode, data: json });
+        } catch (e) {
+          resolve({ status: res.statusCode, text: body.substring(0, 300) });
+        }
+      });
+    });
+
+    req.on("error", (err) => reject(err));
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Request timed out after 120s"));
+    });
+
+    req.end();
+  });
+}
+
+async function waitForServerReady() {
+  log("⏳ Waiting for NexBrief web server to become ready on " + BASE_URL + "...");
+  while (true) {
+    try {
+      const res = await fetchEndpoint("/");
+      if (res.status === 200 || res.status === 304) {
+        log("✅ NexBrief web server is UP and responding.");
+        return;
+      }
+    } catch (e) {
+      // Server not ready yet
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
+async function runIngest() {
+  log("⚡ [Cycle 1] Starting Live Ingestion...");
+
+  // Ingest Crypto
+  try {
+    const cryptoRes = await fetchEndpoint("/api/ingest/crypto");
+    const cData = cryptoRes.data;
+    if (cData && cData.ok) {
+      const me = cData.results?.market_events;
+      const news = cData.results?.crypto_news;
+      log(`   ₿ Crypto: ${me?.events_detected ?? 0} market events (${me?.inserted ?? 0} new), ${news?.articles_fetched ?? 0} media articles (${news?.inserted ?? 0} new)`);
+    } else {
+      log(`   ⚠️ Crypto Ingest Warning: ${JSON.stringify(cData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Crypto Ingest Error: ${err.message}`);
+  }
+
+  // Ingest Commodities
+  try {
+    const eiaRes = await fetchEndpoint("/api/ingest/eia");
+    const eData = eiaRes.data;
+    if (eData && eData.ok) {
+      const oil = eData.results?.crude_oil;
+      const news = eData.results?.commodity_news;
+      log(`   🛢️ Commodities: Oil/Gas updated (${oil?.inserted ?? 0} new), ${news?.articles_fetched ?? 0} commodity articles (${news?.inserted ?? 0} new)`);
+    } else {
+      log(`   ⚠️ Commodities Ingest Warning: ${JSON.stringify(eData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Commodities Ingest Error: ${err.message}`);
+  }
+}
+
+async function runEnrichment() {
+  log("🧠 [Cycle 2] Starting AI Enrichment & Embedding...");
+
+  // Enrich events
+  try {
+    const enrichRes = await fetchEndpoint("/api/enrich");
+    const eData = enrichRes.data;
+    if (eData && eData.ok) {
+      log(`   Enrichment: ${eData.enriched ?? 0} events analyzed by DeepSeek (${eData.errors ?? 0} errors)`);
+    } else {
+      log(`   Enrichment: ${eData?.message || JSON.stringify(eData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Enrichment Error: ${err.message}`);
+  }
+
+  // Embed memory
+  try {
+    const embedRes = await fetchEndpoint("/api/embed");
+    const emData = embedRes.data;
+    if (emData && emData.ok) {
+      log(`   🧬 Vector Memory: ${emData.embedded ?? 0} events embedded`);
+    }
+  } catch (err) {
+    log(`   ❌ Embedding Error: ${err.message}`);
+  }
+}
+
+async function runConnect() {
+  log("✨ [Cycle 3] Running Market Connector & Signals Engine...");
+
+  try {
+    const connRes = await fetchEndpoint("/api/connect");
+    const cData = connRes.data;
+    if (cData && cData.ok) {
+      log(`   Radar: Evaluated ${cData.evaluated_pairs ?? 0} pairs → Saved ${cData.new_connections_saved ?? 0} new high-confidence signals`);
+      if (cData.connections && cData.connections.length > 0) {
+        for (const conn of cData.connections) {
+          log(`   🔥 Signal (${conn.confidence}%): ${conn.mechanism} [${(conn.instruments || []).join(", ")}]`);
+        }
+      }
+    } else {
+      log(`   Radar: ${cData?.message || JSON.stringify(cData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Connector Error: ${err.message}`);
+  }
+}
+
+async function main() {
+  log("🚀 NexBrief Autonomous 24/7 Engine Started");
+  log(`   Target Server: ${BASE_URL}`);
+  log(`   Ingestion Interval: every ${INGEST_INTERVAL_MS / 60000} min`);
+  log(`   Enrichment Interval: every ${ENRICH_INTERVAL_MS / 60000} min`);
+  log(`   Connection Interval: every ${CONNECT_INTERVAL_MS / 60000} min`);
+
+  await waitForServerReady();
+
+  // Initial immediate run on boot
+  log("▶️ Running initial startup cycle...");
+  await runIngest();
+  await runEnrichment();
+  await runConnect();
+
+  // Schedule recurring loops
+  setInterval(async () => {
+    try {
+      await runIngest();
+      await runEnrichment();
+    } catch (e) {
+      log("Error in Ingest/Enrich loop: " + e.message);
+    }
+  }, INGEST_INTERVAL_MS);
+
+  setInterval(async () => {
+    try {
+      await runConnect();
+    } catch (e) {
+      log("Error in Connect loop: " + e.message);
+    }
+  }, CONNECT_INTERVAL_MS);
+
+  log("🟢 24/7 Continuous Loop Active and Monitoring.");
+}
+
+main().catch((err) => {
+  console.error("Fatal runner error:", err);
+  process.exit(1);
+});
