@@ -92,6 +92,8 @@ function getSourceStyle(source: string): { bg: string; text: string; label: stri
       return { bg: "bg-emerald-500/15 border-emerald-500/30", text: "text-emerald-400", label: "GECKO" };
     case "eia":
       return { bg: "bg-green-500/15 border-green-500/30", text: "text-green-400", label: "EIA" };
+    case "gold_api":
+      return { bg: "bg-yellow-500/15 border-yellow-500/30", text: "text-yellow-400", label: "GOLD API" };
     case "newsapi":
       return { bg: "bg-indigo-500/15 border-indigo-500/30", text: "text-indigo-400", label: "NEWS" };
     default:
@@ -101,6 +103,9 @@ function getSourceStyle(source: string): { bg: string; text: string; label: stri
 
 function getSectorStyle(category: string): { emoji: string; color: string; label: string } {
   if (category === "crypto") return { emoji: "₿", color: "text-amber-400", label: "Crypto" };
+  if (category === "gold") return { emoji: "🥇", color: "text-yellow-400", label: "Gold" };
+  if (category === "silver") return { emoji: "🥈", color: "text-gray-300", label: "Silver" };
+  if (category === "precious_metals") return { emoji: "✨", color: "text-yellow-300", label: "Precious Metals" };
   if (category === "crude_oil") return { emoji: "🛢️", color: "text-orange-400", label: "Crude Oil" };
   if (category === "natural_gas") return { emoji: "🔥", color: "text-sky-400", label: "Natural Gas" };
   if (category === "equities" || category === "equities_india") return { emoji: "📈", color: "text-emerald-400", label: "Equities" };
@@ -109,10 +114,11 @@ function getSectorStyle(category: string): { emoji: string; color: string; label
 
 function getEventTypeIcon(meta: Record<string, unknown>): string {
   const t = meta?.event_type as string;
-  if (t === "price_move") return meta?.direction === "Breakout" ? "📈" : "📉";
+  if (t === "price_move") return meta?.direction === "Breakout" || meta?.direction === "Rally" ? "📈" : "📉";
   if (t === "volume_spike") return "🔥";
   if (t === "oi_change") return "📊";
   if (t === "funding_extreme") return parseFloat(String(meta?.funding_rate ?? 0)) > 0 ? "🟢" : "🔴";
+  if (t === "ratio_extreme") return "⚖️";
   return "📋";
 }
 
@@ -124,7 +130,7 @@ function isBaselineEvent(evt: RawEvent): boolean {
   return (evt.meta as Record<string, unknown>)?.event_type === "baseline";
 }
 
-const DEFAULT_WATCHLIST = ["WTI", "BRENT", "NG", "NIFTY", "SENSEX", "BTC", "ETH", "CL", "SOL", "XRP"];
+const DEFAULT_WATCHLIST = ["GOLD", "SILVER", "WTI", "BRENT", "NG", "NIFTY", "SENSEX", "BTC", "ETH", "CL", "SOL", "XRP"];
 
 // ---------------------------------------------------------------------------
 // Component
@@ -194,6 +200,10 @@ export default function Dashboard() {
           const news = data.results.crypto_news;
           const types = (me.event_types || []).filter((t: string) => t !== "baseline");
           summaryMsg = `Crypto: ${me.events_detected} events (${types.length > 0 ? types.join(", ") : "baselines"}) + ${news?.articles_fetched ?? 0} news`;
+        } else if (data.results?.metal_prices) {
+          const mp = data.results.metal_prices;
+          const news = data.results.metals_news;
+          summaryMsg = `Metals: Gold $${mp.gold_usd?.toFixed(0) ?? "?"} | Silver $${mp.silver_usd?.toFixed(0) ?? "?"} | Ratio ${mp.gold_silver_ratio ?? "?"} + ${news?.articles_fetched ?? 0} news`;
         } else if (data.results?.commodity_news || data.results?.crude_oil) {
           const count = data.results?.commodity_news?.articles_fetched ?? 0;
           summaryMsg = `Commodities: ${count} media reports + crude oil & gas data updated`;
@@ -231,6 +241,13 @@ export default function Dashboard() {
 
   const sectorFiltered = displayEvents.filter((e) => {
     if (sectorFilter === "all") return true;
+    if (sectorFilter === "metals") {
+      return (
+        e.category === "gold" ||
+        e.category === "silver" ||
+        e.category === "precious_metals"
+      );
+    }
     if (sectorFilter === "energy") {
       return (
         e.category === "crude_oil" ||
@@ -338,6 +355,15 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
   }
   if (f.includes("mining")) {
     return { bg: "bg-yellow-500/15", text: "text-yellow-400", border: "border-yellow-500/30", label: "MINING.COM" };
+  }
+  if (f.includes("kitco")) {
+    return { bg: "bg-yellow-500/15", text: "text-yellow-300", border: "border-yellow-500/30", label: "KITCO" };
+  }
+  if (f.includes("goldseek")) {
+    return { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30", label: "GOLDSEEK" };
+  }
+  if (f.includes("bullionstar")) {
+    return { bg: "bg-yellow-600/15", text: "text-yellow-400", border: "border-yellow-600/30", label: "BULLIONSTAR" };
   }
   return { bg: "bg-blue-500/15", text: "text-blue-400", border: "border-blue-500/30", label: feedName?.toUpperCase() || "NEWS" };
 }
@@ -511,9 +537,10 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
   return (
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col selection:bg-cyan-500/30">
       {/* ═══ HEADER ═══ */}
-      <header className="border-b border-white/10 bg-[#0c1222]/80 backdrop-blur sticky top-0 z-40 px-6 py-3">
-        <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <header className="border-b border-white/10 bg-[#0c1222]/80 backdrop-blur sticky top-0 z-40 px-4 md:px-6 py-3">
+        <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3 md:gap-4">
+          <div className="flex items-center justify-between w-full md:w-auto gap-3">
+            <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-mono font-bold text-slate-950 text-sm">
               NB
             </div>
@@ -522,12 +549,14 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
               <p className="text-[10px] text-slate-500">Finance Intelligence Engine</p>
             </div>
           </div>
+          </div>
 
           {/* Pipeline Buttons */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-hide">
             {[
               { endpoint: "/api/ingest/eia", label: "Commodities", icon: "🛢️", style: "text-green-400 border-green-500/30" },
               { endpoint: "/api/ingest/crypto", label: "Crypto", icon: "₿", style: "text-amber-400 border-amber-500/30" },
+              { endpoint: "/api/ingest/metals", label: "Metals", icon: "🥇", style: "text-yellow-400 border-yellow-500/30" },
               { endpoint: "/api/enrich", label: "Enrich", icon: "🧠", style: "text-cyan-400 border-cyan-500/30" },
               { endpoint: "/api/embed", label: "Embed", icon: "🧬", style: "text-purple-400 border-purple-500/30" },
               { endpoint: "/api/connect", label: "Connect", icon: "✨", style: "text-cyan-300 border-cyan-400/40 font-semibold bg-cyan-500/10" },
@@ -539,7 +568,7 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                 className={`px-2.5 py-1.5 text-[11px] font-medium bg-slate-800/80 hover:bg-slate-700 active:scale-95 border rounded-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${btn.style}`}
               >
                 <span>{btn.icon}</span>
-                <span className="hidden sm:inline">{btn.label}</span>
+                <span className="whitespace-nowrap">{btn.label}</span>
               </button>
             ))}
           </div>
@@ -555,9 +584,9 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
       </header>
 
       {/* ═══ NAV + SEARCH ═══ */}
-      <div className="border-b border-white/5 bg-[#0a0f1d] px-6 py-2">
-        <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <nav className="flex items-center gap-1">
+      <div className="border-b border-white/5 bg-[#0a0f1d] px-4 md:px-6 py-2">
+        <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+          <nav className="flex items-center gap-1 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-hide">
             {[
               { key: "feed" as const, label: "Live Feed", count: displayEvents.length },
               { key: "signals" as const, label: "Signals", count: highConfidenceSignals.length },
@@ -573,7 +602,7 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                     : "text-slate-500 hover:text-slate-300"
                 }`}
               >
-                {tab.label}
+                <span className="whitespace-nowrap">{tab.label}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono ${
                     activeTab === tab.key ? "bg-cyan-400/20 text-cyan-300" : "bg-slate-800 text-slate-500"
@@ -590,13 +619,13 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
             placeholder="Search events, tickers..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-slate-900/80 border border-white/10 rounded-md px-3 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 w-56"
+            className="bg-slate-900/80 border border-white/10 rounded-md px-3 py-1.5 md:py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 w-full md:w-56"
           />
         </div>
       </div>
 
       {/* ═══ MAIN ═══ */}
-      <main className="max-w-[1400px] mx-auto w-full px-6 py-5 flex-1">
+      <main className="max-w-[1400px] mx-auto w-full px-4 md:px-6 py-4 md:py-5 flex-1">
         {loading && events.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-500">
             <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
@@ -608,18 +637,19 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
             {activeTab === "feed" && (
               <div className="space-y-4">
                 {/* Sector Filters */}
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-hide">
                     {[
                       { key: "all", label: "All" },
                       { key: "crypto", label: "₿ Crypto" },
+                      { key: "metals", label: "🥇 Gold / Silver" },
                       { key: "energy", label: "🛢️ Commodities / Energy" },
                       { key: "equities", label: "📈 Equities" },
                     ].map((s) => (
                       <button
                         key={s.key}
                         onClick={() => setSectorFilter(s.key)}
-                        className={`px-3 py-1 text-[11px] rounded-md font-medium transition cursor-pointer ${
+                        className={`px-3 py-1 text-[11px] rounded-md font-medium transition cursor-pointer whitespace-nowrap ${
                           sectorFilter === s.key
                             ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
                             : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
@@ -629,7 +659,7 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] text-slate-600 font-mono">
+                  <span className="text-[10px] text-slate-600 font-mono hidden md:inline-block">
                     {newsEvents.length} news · {marketEvents.length} alerts
                   </span>
                 </div>
