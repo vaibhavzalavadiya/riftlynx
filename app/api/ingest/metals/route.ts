@@ -56,21 +56,21 @@ const THRESHOLDS = {
   GOLD_SILVER_RATIO_LOW: 65,   // Historically low — gold undervalued
 };
 
-/** Precious metals news RSS feeds */
+/** Precious metals news RSS feeds (verified working) */
 const METALS_RSS_FEEDS = [
   {
-    url: "https://www.kitco.com/rss/news.xml",
-    name: "Kitco News",
+    url: "https://www.mining.com/commodity/gold/feed/",
+    name: "Mining.com Gold",
     defaultCategory: "gold",
   },
   {
-    url: "https://goldseek.com/rss",
-    name: "GoldSeek",
-    defaultCategory: "gold",
+    url: "https://www.mining.com/commodity/silver/feed/",
+    name: "Mining.com Silver",
+    defaultCategory: "silver",
   },
   {
-    url: "https://www.bullionstar.com/blogs/feed",
-    name: "BullionStar",
+    url: "https://schiffgold.com/feed/",
+    name: "SchiffGold",
     defaultCategory: "gold",
   },
 ];
@@ -491,14 +491,14 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
   for (const feed of METALS_RSS_FEEDS) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       const res = await fetch(feed.url, {
         cache: "no-store",
         signal: controller.signal,
         headers: {
-          "User-Agent": "NexBrief/1.0 (Precious Metals Intelligence Bot)",
-          Accept: "application/rss+xml, application/xml, text/xml",
+          "User-Agent": "Mozilla/5.0 (compatible; NexBrief/1.0; +https://nexbrief.app)",
+          Accept: "application/rss+xml, application/xml, text/xml, text/html, */*",
         },
       });
 
@@ -510,7 +510,9 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
       }
 
       const xml = await res.text();
+      console.log(`[Metals RSS] ${feed.name}: fetched ${xml.length} bytes, has <item>: ${xml.includes("<item")}`);
       const items = parseMetalsRSS(xml, feed.name, feed.defaultCategory);
+      console.log(`[Metals RSS] ${feed.name}: parsed ${items.length} items`);
 
       // Take up to 10 articles per outlet
       allEvents.push(...items.slice(0, 10));

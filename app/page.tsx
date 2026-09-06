@@ -94,6 +94,8 @@ function getSourceStyle(source: string): { bg: string; text: string; label: stri
       return { bg: "bg-green-500/15 border-green-500/30", text: "text-green-400", label: "EIA" };
     case "gold_api":
       return { bg: "bg-yellow-500/15 border-yellow-500/30", text: "text-yellow-400", label: "GOLD API" };
+    case "fred_api":
+      return { bg: "bg-sky-500/15 border-sky-500/30", text: "text-sky-400", label: "FRED" };
     case "newsapi":
       return { bg: "bg-indigo-500/15 border-indigo-500/30", text: "text-indigo-400", label: "NEWS" };
     default:
@@ -127,7 +129,10 @@ function isNewsEvent(evt: RawEvent): boolean {
 }
 
 function isBaselineEvent(evt: RawEvent): boolean {
-  return (evt.meta as Record<string, unknown>)?.event_type === "baseline";
+  const meta = evt.meta as Record<string, unknown>;
+  // Gold/silver baselines are useful price snapshots — keep them visible
+  if (evt.source === "gold_api" || evt.source === "fred_api") return false;
+  return meta?.event_type === "baseline";
 }
 
 const DEFAULT_WATCHLIST = ["GOLD", "SILVER", "WTI", "BRENT", "NG", "NIFTY", "SENSEX", "BTC", "ETH", "CL", "SOL", "XRP"];
@@ -245,7 +250,8 @@ export default function Dashboard() {
       return (
         e.category === "gold" ||
         e.category === "silver" ||
-        e.category === "precious_metals"
+        e.category === "precious_metals" ||
+        e.category === "macro"
       );
     }
     if (sectorFilter === "energy") {
