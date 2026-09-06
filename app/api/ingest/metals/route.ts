@@ -73,6 +73,16 @@ const METALS_RSS_FEEDS = [
     name: "SchiffGold",
     defaultCategory: "gold",
   },
+  {
+    url: "https://news.goldseek.com/newsRSS.xml",
+    name: "GoldSeek",
+    defaultCategory: "gold",
+  },
+  {
+    url: "https://www.cnbc.com/id/20910258/device/rss/rss.html",
+    name: "CNBC Economy",
+    defaultCategory: "precious_metals",
+  },
 ];
 
 // ---------------------------------------------------------------------------

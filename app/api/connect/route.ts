@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
     `)
     .not("embedding", "is", null)
     .order("enriched_at", { ascending: false })
-    .limit(5);
+    .limit(20);
 
   if (fetchErr || !recentEvents) {
     return Response.json(
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
 
   const processedConnections: Record<string, unknown>[] = [];
   const evaluatedPairs = new Set<string>();
-  const MAX_PAIRS_PER_RUN = 3;
+  const MAX_PAIRS_PER_RUN = 10;
 
   for (const current of recentEvents) {
     if (!current.embedding) continue;
@@ -117,8 +117,8 @@ export async function GET(request: NextRequest) {
       {
         query_embedding: current.embedding,
         match_threshold: similarityThreshold,
-        match_count: 2,
-        filter_days: 90,
+        match_count: 5,
+        filter_days: 7,
         exclude_event_id: current.event_id,
       }
     );
@@ -161,6 +161,11 @@ Do these two events causally or thematically connect in a way that could move th
           maxTokens: 2048,
           jsonSchema: CONNECTOR_SCHEMA,
         });
+
+        // Cross-sector boost: connections spanning different sectors are more valuable
+        if (current.sector && past.sector && current.sector !== past.sector) {
+          parsed.confidence = Math.min(100, parsed.confidence + 10);
+        }
 
         let deepWriteup: string | null = null;
 

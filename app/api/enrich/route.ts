@@ -52,6 +52,7 @@ const ENRICHMENT_SCHEMA = {
           "commodities",
           "equities",
           "crypto",
+          "precious_metals",
           "macro",
           "geopolitics",
           "other",
@@ -68,6 +69,9 @@ const ENRICHMENT_SCHEMA = {
         enum: [
           "crude_oil",
           "natural_gas",
+          "gold",
+          "silver",
+          "precious_metals",
           "equities_india",
           "crypto",
           "macro",

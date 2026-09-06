@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -151,9 +151,7 @@ export default function Dashboard() {
   const [signals, setSignals] = useState<SignalItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSignal, setSelectedSignal] = useState<SignalItem | null>(null);
-
-  const [isPending, startTransition] = useTransition();
-  const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [editingOutcomeId, setEditingOutcomeId] = useState<string | null>(null);
   const [outcomeForm, setOutcomeForm] = useState<{
@@ -174,6 +172,7 @@ export default function Dashboard() {
       const signalsData = await signalsRes.json();
       if (eventsData.events) setEvents(eventsData.events);
       if (signalsData.signals) setSignals(signalsData.signals);
+      setLastUpdated(new Date());
     } catch (err) {
       console.error("Failed to load dashboard data", err);
     } finally {
@@ -187,42 +186,7 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, [fetchData]);
 
-  const runPipelineAction = (endpoint: string, label: string) => {
-    startTransition(async () => {
-      setActionStatus(`Running ${label}...`);
-      try {
-        const res = await fetch(endpoint);
-        const data = await res.json();
-        let summaryMsg = `${label} finished!`;
-        if (data.new_connections_saved !== undefined) {
-          summaryMsg = `Connector: ${data.evaluated_pairs ?? 0} pairs → ${data.new_connections_saved} connections found`;
-        } else if (data.embedded !== undefined) {
-          summaryMsg = `Embedded ${data.embedded} events into vector memory`;
-        } else if (data.enriched !== undefined) {
-          summaryMsg = `Enriched ${data.enriched} events with AI analysis`;
-        } else if (data.results?.market_events) {
-          const me = data.results.market_events;
-          const news = data.results.crypto_news;
-          const types = (me.event_types || []).filter((t: string) => t !== "baseline");
-          summaryMsg = `Crypto: ${me.events_detected} events (${types.length > 0 ? types.join(", ") : "baselines"}) + ${news?.articles_fetched ?? 0} news`;
-        } else if (data.results?.metal_prices) {
-          const mp = data.results.metal_prices;
-          const news = data.results.metals_news;
-          summaryMsg = `Metals: Gold $${mp.gold_usd?.toFixed(0) ?? "?"} | Silver $${mp.silver_usd?.toFixed(0) ?? "?"} | Ratio ${mp.gold_silver_ratio ?? "?"} + ${news?.articles_fetched ?? 0} news`;
-        } else if (data.results?.commodity_news || data.results?.crude_oil) {
-          const count = data.results?.commodity_news?.articles_fetched ?? 0;
-          summaryMsg = `Commodities: ${count} media reports + crude oil & gas data updated`;
-        } else if (data.results?.crude_oil) {
-          summaryMsg = `EIA: Crude oil & natural gas data updated`;
-        }
-        setActionStatus(summaryMsg);
-        fetchData();
-      } catch (err) {
-        setActionStatus(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
-      }
-      setTimeout(() => setActionStatus(null), 8000);
-    });
-  };
+
 
   const saveOutcome = async (connectionId: string) => {
     try {
@@ -557,34 +521,17 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
           </div>
           </div>
 
-          {/* Pipeline Buttons */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-hide">
-            {[
-              { endpoint: "/api/ingest/eia", label: "Commodities", icon: "🛢️", style: "text-green-400 border-green-500/30" },
-              { endpoint: "/api/ingest/crypto", label: "Crypto", icon: "₿", style: "text-amber-400 border-amber-500/30" },
-              { endpoint: "/api/ingest/metals", label: "Metals", icon: "🥇", style: "text-yellow-400 border-yellow-500/30" },
-              { endpoint: "/api/enrich", label: "Enrich", icon: "🧠", style: "text-cyan-400 border-cyan-500/30" },
-              { endpoint: "/api/embed", label: "Embed", icon: "🧬", style: "text-purple-400 border-purple-500/30" },
-              { endpoint: "/api/connect", label: "Connect", icon: "✨", style: "text-cyan-300 border-cyan-400/40 font-semibold bg-cyan-500/10" },
-            ].map((btn) => (
-              <button
-                key={btn.endpoint}
-                onClick={() => runPipelineAction(btn.endpoint, btn.label)}
-                disabled={isPending}
-                className={`px-2.5 py-1.5 text-[11px] font-medium bg-slate-800/80 hover:bg-slate-700 active:scale-95 border rounded-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${btn.style}`}
-              >
-                <span>{btn.icon}</span>
-                <span className="whitespace-nowrap">{btn.label}</span>
-              </button>
-            ))}
-          </div>
+
         </div>
 
-        {/* Status Bar */}
-        {actionStatus && (
-          <div className="max-w-[1400px] mx-auto mt-2 px-3 py-1.5 bg-cyan-950/60 border border-cyan-500/30 rounded text-xs text-cyan-300 font-mono flex items-center justify-between">
-            <span>{actionStatus}</span>
-            <span className="animate-pulse">●</span>
+        {/* Live Status Indicator */}
+        {lastUpdated && (
+          <div className="max-w-[1400px] mx-auto mt-2 px-3 py-1.5 bg-emerald-950/40 border border-emerald-500/20 rounded text-[10px] text-emerald-400/80 font-mono flex items-center justify-between">
+            <span>🔄 Auto-scanning · Last refresh: {timeAgo(lastUpdated.toISOString())}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-emerald-500/60">LIVE</span>
+            </span>
           </div>
         )}
       </header>
@@ -737,14 +684,12 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                     <div className="text-3xl">📡</div>
                     <h3 className="text-sm font-semibold text-slate-200">No Signals Yet</h3>
                     <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      Run the pipeline: Ingest → Enrich → Embed → Connect Dots
+                      The AI engine is scanning all sectors 24/7 in the background. Cross-sector signals will appear here automatically when high-confidence connections are detected.
                     </p>
-                    <button
-                      onClick={() => runPipelineAction("/api/connect", "Connect")}
-                      className="px-4 py-2 text-xs font-semibold bg-cyan-500 text-slate-950 rounded-md hover:bg-cyan-400 transition cursor-pointer"
-                    >
-                      Run Connector
-                    </button>
+                    <div className="flex items-center justify-center gap-2 text-[10px] text-emerald-400/70 font-mono">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Auto-scanning active
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-3">

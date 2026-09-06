@@ -102,6 +102,21 @@ async function runIngest() {
   } catch (err) {
     log(`   ❌ Commodities Ingest Error: ${err.message}`);
   }
+
+  // Ingest Metals
+  try {
+    const metalsRes = await fetchEndpoint("/api/ingest/metals");
+    const mData = metalsRes.data;
+    if (mData && mData.ok) {
+      const mp = mData.results?.metal_prices;
+      const news = mData.results?.metals_news;
+      log(`   🥇 Metals: Gold $${mp?.gold_usd?.toFixed(0) ?? "?"} | Silver $${mp?.silver_usd?.toFixed(0) ?? "?"}, ${news?.articles_fetched ?? 0} articles (${news?.inserted ?? 0} new)`);
+    } else {
+      log(`   ⚠️ Metals Ingest Warning: ${JSON.stringify(mData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Metals Ingest Error: ${err.message}`);
+  }
 }
 
 async function runEnrichment() {
