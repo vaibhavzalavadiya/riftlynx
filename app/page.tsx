@@ -164,8 +164,21 @@ export default function Dashboard() {
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
+
+      // Build events URL with sector-specific category filtering
+      let eventsUrl = "/api/events?limit=100";
+      if (sectorFilter === "metals") {
+        eventsUrl = "/api/events?limit=100&categories=gold,silver,precious_metals,macro";
+      } else if (sectorFilter === "energy") {
+        eventsUrl = "/api/events?limit=100&categories=crude_oil,natural_gas,commodities";
+      } else if (sectorFilter === "crypto") {
+        eventsUrl = "/api/events?limit=100&category=crypto";
+      } else if (sectorFilter === "equities") {
+        eventsUrl = "/api/events?limit=100&categories=equities,equities_india";
+      }
+
       const [eventsRes, signalsRes] = await Promise.all([
-        fetch("/api/events?limit=100"),
+        fetch(eventsUrl),
         fetch("/api/signals?limit=50"),
       ]);
       const eventsData = await eventsRes.json();
@@ -178,7 +191,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sectorFilter]);
 
   useEffect(() => {
     fetchData();
@@ -282,17 +295,16 @@ export default function Dashboard() {
       confidence >= 85
         ? "bg-gradient-to-r from-rose-500 to-orange-400"
         : confidence >= 70
-        ? "bg-gradient-to-r from-cyan-500 to-blue-400"
-        : "bg-slate-600";
+          ? "bg-gradient-to-r from-cyan-500 to-blue-400"
+          : "bg-slate-600";
     return (
       <div className="flex items-center gap-2">
         <div className="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
           <div className={`h-full rounded-full ${color}`} style={{ width: `${confidence}%` }} />
         </div>
         <span
-          className={`text-xs font-mono font-bold ${
-            confidence >= 85 ? "text-rose-400" : confidence >= 70 ? "text-cyan-400" : "text-slate-400"
-          }`}
+          className={`text-xs font-mono font-bold ${confidence >= 85 ? "text-rose-400" : confidence >= 70 ? "text-cyan-400" : "text-slate-400"
+            }`}
         >
           {confidence}%
         </span>
@@ -300,43 +312,43 @@ export default function Dashboard() {
     );
   };
 
-function getOutletStyle(feedName?: string): { bg: string; text: string; border: string; label: string } {
-  const f = (feedName || "").toLowerCase();
-  if (f.includes("coindesk")) {
-    return { bg: "bg-sky-500/15", text: "text-sky-400", border: "border-sky-500/30", label: "COINDESK" };
+  function getOutletStyle(feedName?: string): { bg: string; text: string; border: string; label: string } {
+    const f = (feedName || "").toLowerCase();
+    if (f.includes("coindesk")) {
+      return { bg: "bg-sky-500/15", text: "text-sky-400", border: "border-sky-500/30", label: "COINDESK" };
+    }
+    if (f.includes("cointelegraph")) {
+      return { bg: "bg-amber-500/15", text: "text-amber-400", border: "border-amber-500/30", label: "COINTELEGRAPH" };
+    }
+    if (f.includes("decrypt")) {
+      return { bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30", label: "DECRYPT" };
+    }
+    if (f.includes("cryptoslate")) {
+      return { bg: "bg-purple-500/15", text: "text-purple-400", border: "border-purple-500/30", label: "CRYPTOSLATE" };
+    }
+    if (f.includes("bitcoin magazine") || f.includes("bitcoin")) {
+      return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "BTC MAGAZINE" };
+    }
+    if (f.includes("oilprice")) {
+      return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "OILPRICE.COM" };
+    }
+    if (f.includes("rigzone")) {
+      return { bg: "bg-cyan-500/15", text: "text-cyan-400", border: "border-cyan-500/30", label: "RIGZONE" };
+    }
+    if (f.includes("mining")) {
+      return { bg: "bg-yellow-500/15", text: "text-yellow-400", border: "border-yellow-500/30", label: "MINING.COM" };
+    }
+    if (f.includes("kitco")) {
+      return { bg: "bg-yellow-500/15", text: "text-yellow-300", border: "border-yellow-500/30", label: "KITCO" };
+    }
+    if (f.includes("goldseek")) {
+      return { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30", label: "GOLDSEEK" };
+    }
+    if (f.includes("bullionstar")) {
+      return { bg: "bg-yellow-600/15", text: "text-yellow-400", border: "border-yellow-600/30", label: "BULLIONSTAR" };
+    }
+    return { bg: "bg-blue-500/15", text: "text-blue-400", border: "border-blue-500/30", label: feedName?.toUpperCase() || "NEWS" };
   }
-  if (f.includes("cointelegraph")) {
-    return { bg: "bg-amber-500/15", text: "text-amber-400", border: "border-amber-500/30", label: "COINTELEGRAPH" };
-  }
-  if (f.includes("decrypt")) {
-    return { bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30", label: "DECRYPT" };
-  }
-  if (f.includes("cryptoslate")) {
-    return { bg: "bg-purple-500/15", text: "text-purple-400", border: "border-purple-500/30", label: "CRYPTOSLATE" };
-  }
-  if (f.includes("bitcoin magazine") || f.includes("bitcoin")) {
-    return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "BTC MAGAZINE" };
-  }
-  if (f.includes("oilprice")) {
-    return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "OILPRICE.COM" };
-  }
-  if (f.includes("rigzone")) {
-    return { bg: "bg-cyan-500/15", text: "text-cyan-400", border: "border-cyan-500/30", label: "RIGZONE" };
-  }
-  if (f.includes("mining")) {
-    return { bg: "bg-yellow-500/15", text: "text-yellow-400", border: "border-yellow-500/30", label: "MINING.COM" };
-  }
-  if (f.includes("kitco")) {
-    return { bg: "bg-yellow-500/15", text: "text-yellow-300", border: "border-yellow-500/30", label: "KITCO" };
-  }
-  if (f.includes("goldseek")) {
-    return { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30", label: "GOLDSEEK" };
-  }
-  if (f.includes("bullionstar")) {
-    return { bg: "bg-yellow-600/15", text: "text-yellow-400", border: "border-yellow-600/30", label: "BULLIONSTAR" };
-  }
-  return { bg: "bg-blue-500/15", text: "text-blue-400", border: "border-blue-500/30", label: feedName?.toUpperCase() || "NEWS" };
-}
 
   // ── Event card (shared) ──
   const renderNewsCard = (evt: RawEvent) => {
@@ -511,14 +523,14 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
         <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3 md:gap-4">
           <div className="flex items-center justify-between w-full md:w-auto gap-3">
             <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-mono font-bold text-slate-950 text-sm">
-              NB
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-mono font-bold text-slate-950 text-sm">
+                NB
+              </div>
+              <div>
+                <h1 className="text-sm font-bold tracking-tight text-white">Nexovue</h1>
+                <p className="text-[10px] text-slate-500">Finance Intelligence Engine</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-sm font-bold tracking-tight text-white">NexBrief</h1>
-              <p className="text-[10px] text-slate-500">Finance Intelligence Engine</p>
-            </div>
-          </div>
           </div>
 
 
@@ -549,17 +561,15 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-3 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === tab.key
+                className={`px-3 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer flex items-center gap-1.5 ${activeTab === tab.key
                     ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
                     : "text-slate-500 hover:text-slate-300"
-                }`}
+                  }`}
               >
                 <span className="whitespace-nowrap">{tab.label}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono ${
-                    activeTab === tab.key ? "bg-cyan-400/20 text-cyan-300" : "bg-slate-800 text-slate-500"
-                  }`}
+                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono ${activeTab === tab.key ? "bg-cyan-400/20 text-cyan-300" : "bg-slate-800 text-slate-500"
+                    }`}
                 >
                   {tab.count}
                 </span>
@@ -602,11 +612,10 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                       <button
                         key={s.key}
                         onClick={() => setSectorFilter(s.key)}
-                        className={`px-3 py-1 text-[11px] rounded-md font-medium transition cursor-pointer whitespace-nowrap ${
-                          sectorFilter === s.key
+                        className={`px-3 py-1 text-[11px] rounded-md font-medium transition cursor-pointer whitespace-nowrap ${sectorFilter === s.key
                             ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
                             : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
-                        }`}
+                          }`}
                       >
                         {s.label}
                       </button>
@@ -730,13 +739,12 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                             <div className="flex flex-col items-end gap-1.5">
                               {sig.outcomes && sig.outcomes.length > 0 ? (
                                 <span
-                                  className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold capitalize ${
-                                    sig.outcomes[0].outcome === "win"
+                                  className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold capitalize ${sig.outcomes[0].outcome === "win"
                                       ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                       : sig.outcomes[0].outcome === "loss"
-                                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                                      : "bg-slate-800 text-slate-300 border border-white/10"
-                                  }`}
+                                        ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                        : "bg-slate-800 text-slate-300 border border-white/10"
+                                    }`}
                                 >
                                   {sig.outcomes[0].outcome}
                                 </span>
@@ -874,11 +882,10 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     onClick={() => setSelectedWatchlistTicker(null)}
-                    className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${
-                      selectedWatchlistTicker === null
+                    className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === null
                         ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                         : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
-                    }`}
+                      }`}
                   >
                     ALL
                   </button>
@@ -886,11 +893,10 @@ function getOutletStyle(feedName?: string): { bg: string; text: string; border: 
                     <button
                       key={t}
                       onClick={() => setSelectedWatchlistTicker(t)}
-                      className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${
-                        selectedWatchlistTicker === t
+                      className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === t
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                           : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
-                      }`}
+                        }`}
                     >
                       ${t}
                     </button>

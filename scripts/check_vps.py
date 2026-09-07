@@ -17,7 +17,7 @@ stdin, stdout, stderr = ssh.exec_command("pm2 status")
 print(stdout.read().decode())
 
 print("\n--- PM2 WORKER LOGS ---")
-stdin, stdout, stderr = ssh.exec_command("pm2 logs nexbrief-worker --lines 20 --nostream")
+stdin, stdout, stderr = ssh.exec_command("pm2 logs Nexovue-worker --lines 20 --nostream")
 print(stdout.read().decode())
 
 ssh.close()

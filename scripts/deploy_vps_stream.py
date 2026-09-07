@@ -14,9 +14,9 @@ VPS_HOST = "152.228.227.85"
 VPS_PORT = 20057
 VPS_USER = "root"
 VPS_PASS = "lwjNcR_pUh8USXDI"
-REMOTE_DIR = "/root/nexbrief"
-LOCAL_DIR = r"C:\Projects\nexbrief"
-TAR_PATH = os.path.join(LOCAL_DIR, "nexbrief-deploy.tar.gz")
+REMOTE_DIR = "/root/Nexovue"
+LOCAL_DIR = r"C:\Projects\Nexovue"
+TAR_PATH = os.path.join(LOCAL_DIR, "Nexovue-deploy.tar.gz")
 
 def get_ssh():
     ssh = paramiko.SSHClient()
@@ -61,7 +61,7 @@ def create_archive():
     def filter_func(tarinfo):
         parts = tarinfo.name.replace("\\", "/").split("/")
         for part in parts:
-            if part in exclude_dirs or part == "nexbrief-deploy.tar.gz":
+            if part in exclude_dirs or part == "Nexovue-deploy.tar.gz":
                 return None
             
         # Ignore locked dev/cache directories in .next
@@ -97,7 +97,7 @@ def run_deploy():
     # SFTP upload
     print("\n[2/5] Uploading archive & .env.local via SFTP...", flush=True)
     sftp = ssh.open_sftp()
-    sftp.put(TAR_PATH, f"{REMOTE_DIR}/nexbrief-deploy.tar.gz")
+    sftp.put(TAR_PATH, f"{REMOTE_DIR}/Nexovue-deploy.tar.gz")
     print("   Archive uploaded.", flush=True)
     
     env_local = os.path.join(LOCAL_DIR, ".env.local")
@@ -108,7 +108,7 @@ def run_deploy():
 
     # Extract
     print("\n[3/5] Extracting archive on VPS...", flush=True)
-    stream_command(ssh, f"cd {REMOTE_DIR} && tar -xzf nexbrief-deploy.tar.gz && rm -f nexbrief-deploy.tar.gz && ls -la")
+    stream_command(ssh, f"cd {REMOTE_DIR} && tar -xzf Nexovue-deploy.tar.gz && rm -f Nexovue-deploy.tar.gz && ls -la")
 
     # Install packages
     print("\n[4/5] Installing dependencies on VPS...", flush=True)
@@ -118,7 +118,7 @@ def run_deploy():
 
     # PM2
     print("\n[5/5] Registering with PM2...", flush=True)
-    stream_command(ssh, f"cd {REMOTE_DIR} && pm2 delete nexbrief-web nexbrief-worker || true")
+    stream_command(ssh, f"cd {REMOTE_DIR} && pm2 delete Nexovue-web Nexovue-worker || true")
     stream_command(ssh, f"cd {REMOTE_DIR} && pm2 start ecosystem.config.js")
     stream_command(ssh, "pm2 save")
     stream_command(ssh, "pm2 list")
@@ -131,7 +131,7 @@ def run_deploy():
         os.remove(TAR_PATH)
 
     print("\n==========================================", flush=True)
-    print("🚀 NEXBRIEF 24/7 DEPLOYMENT COMPLETE!", flush=True)
+    print("🚀 Nexovue 24/7 DEPLOYMENT COMPLETE!", flush=True)
     print(f"Web Dashboard: http://{VPS_HOST}:3000", flush=True)
     print("Autonomous Worker: RUNNING under PM2", flush=True)
     print("==========================================", flush=True)

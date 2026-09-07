@@ -308,7 +308,7 @@ async function fetchCommodityNews(): Promise<RawEvent[]> {
         cache: "no-store",
         signal: controller.signal,
         headers: {
-          "User-Agent": "NexBrief/1.0 (Commodities Intelligence Bot)",
+          "User-Agent": "Nexovue/1.0 (Commodities Intelligence Bot)",
           Accept: "application/rss+xml, application/xml, text/xml",
         },
       });

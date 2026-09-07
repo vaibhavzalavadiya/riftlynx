@@ -118,8 +118,8 @@ export async function callLLM(options: LLMRequestOptions, retries = 2): Promise<
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getApiKey()}`,
-          "HTTP-Referer": "https://nexbrief.app",
-          "X-Title": "NexBrief",
+          "HTTP-Referer": "https://Nexovue.app",
+          "X-Title": "Nexovue",
         },
         body: JSON.stringify(body),
       });
@@ -197,7 +197,7 @@ export async function callLLMJSON<T = Record<string, unknown>>(
   } catch (err) {
     throw new Error(
       `Failed to parse LLM JSON response: ${err instanceof Error ? err.message : String(err)}\n` +
-        `Raw content: ${response.content.slice(0, 500)}`
+      `Raw content: ${response.content.slice(0, 500)}`
     );
   }
 }

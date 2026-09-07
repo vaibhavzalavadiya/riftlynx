@@ -1,5 +1,5 @@
 /**
- * NexBrief 24/7 Autonomous Pipeline Runner
+ * Nexovue 24/7 Autonomous Pipeline Runner
  * Runs under PM2 on the Ubuntu VPS.
  * Periodically triggers ingestion, enrichment, embedding, and market connection engines.
  */
@@ -7,7 +7,7 @@
 const http = require("http");
 
 const BASE_URL = process.env.APP_URL || "http://localhost:3000";
-const CRON_SECRET = process.env.CRON_SECRET || "nexbrief-local-dev-secret";
+const CRON_SECRET = process.env.CRON_SECRET || "Nexovue-local-dev-secret";
 
 // Scheduling Intervals
 const INGEST_INTERVAL_MS = 5 * 60 * 1000;   // Ingest every 5 minutes
@@ -26,7 +26,7 @@ function fetchEndpoint(path) {
       method: "GET",
       headers: {
         Authorization: `Bearer ${CRON_SECRET}`,
-        "User-Agent": "NexBrief-Daemon/1.0",
+        "User-Agent": "Nexovue-Daemon/1.0",
       },
       timeout: 120000, // 2-minute timeout for LLM calls
     };
@@ -55,12 +55,12 @@ function fetchEndpoint(path) {
 }
 
 async function waitForServerReady() {
-  log("⏳ Waiting for NexBrief web server to become ready on " + BASE_URL + "...");
+  log("⏳ Waiting for Nexovue web server to become ready on " + BASE_URL + "...");
   while (true) {
     try {
       const res = await fetchEndpoint("/");
       if (res.status === 200 || res.status === 304) {
-        log("✅ NexBrief web server is UP and responding.");
+        log("✅ Nexovue web server is UP and responding.");
         return;
       }
     } catch (e) {
@@ -169,7 +169,7 @@ async function runConnect() {
 }
 
 async function main() {
-  log("🚀 NexBrief Autonomous 24/7 Engine Started");
+  log("🚀 Nexovue Autonomous 24/7 Engine Started");
   log(`   Target Server: ${BASE_URL}`);
   log(`   Ingestion Interval: every ${INGEST_INTERVAL_MS / 60000} min`);
   log(`   Enrichment Interval: every ${ENRICH_INTERVAL_MS / 60000} min`);

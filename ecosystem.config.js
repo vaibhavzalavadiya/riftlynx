@@ -1,10 +1,10 @@
 module.exports = {
   apps: [
     {
-      name: "nexbrief-web",
+      name: "Nexovue-web",
       script: "npm",
       args: "start",
-      cwd: "/root/nexbrief",
+      cwd: "/root/Nexovue",
       instances: 1,
       autorestart: true,
       watch: false,
@@ -15,9 +15,9 @@ module.exports = {
       },
     },
     {
-      name: "nexbrief-worker",
+      name: "Nexovue-worker",
       script: "scripts/vps-runner.js",
-      cwd: "/root/nexbrief",
+      cwd: "/root/Nexovue",
       instances: 1,
       autorestart: true,
       watch: false,

@@ -1,5 +1,5 @@
 -- ============================================================================
--- NEXBRIEF: Complete Schema Migration (Steps 3, 4, 5, 7)
+-- Nexovue: Complete Schema Migration (Steps 3, 4, 5, 7)
 -- Run this in Supabase SQL Editor
 -- ============================================================================
 

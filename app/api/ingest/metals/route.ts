@@ -117,7 +117,7 @@ function getGoldApiKey(): string {
   if (!key) {
     throw new Error(
       "Missing GOLD_API_KEY environment variable. " +
-        "Get a key at https://gold-api.com and add it to .env.local"
+      "Get a key at https://gold-api.com and add it to .env.local"
     );
   }
   return key;
@@ -507,7 +507,7 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
         cache: "no-store",
         signal: controller.signal,
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; NexBrief/1.0; +https://nexbrief.app)",
+          "User-Agent": "Mozilla/5.0 (compatible; Nexovue/1.0; +https://Nexovue.app)",
           Accept: "application/rss+xml, application/xml, text/xml, text/html, */*",
         },
       });
@@ -556,18 +556,18 @@ async function fetchMacroData(): Promise<RawEvent[]> {
     try {
       const url = `${FRED_API_BASE}/series/observations?series_id=${series.id}&api_key=${apiKey}&file_type=json&sort_order=desc&limit=1`;
       const res = await fetch(url, { cache: "no-store" });
-      
+
       if (!res.ok) {
         console.warn(`FRED API error for ${series.id}: ${res.status}`);
         continue;
       }
-      
+
       const data = await res.json();
       const obs = data.observations?.[0];
       if (!obs || obs.value === ".") continue; // "." means no data for that day
 
       const value = parseFloat(obs.value);
-      
+
       events.push({
         source: "fred_api",
         category: series.category,

@@ -55,8 +55,8 @@ export async function generateEmbedding(text: string): Promise<number[]> {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${openrouterKey}`,
-        "HTTP-Referer": "https://nexbrief.app",
-        "X-Title": "NexBrief",
+        "HTTP-Referer": "https://Nexovue.app",
+        "X-Title": "Nexovue",
       },
       body: JSON.stringify({
         model: "openai/text-embedding-3-small",

@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category");
+    const categories = searchParams.get("categories"); // comma-separated
     const limit = parseInt(searchParams.get("limit") || "50", 10);
 
     let query = supabaseAdmin
@@ -34,7 +35,13 @@ export async function GET(request: NextRequest) {
       .order("published_at", { ascending: false })
       .limit(limit);
 
-    if (category && category !== "all") {
+    if (categories) {
+      // Multi-category filter: ?categories=gold,silver,precious_metals
+      const cats = categories.split(",").map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 0) {
+        query = query.in("category", cats);
+      }
+    } else if (category && category !== "all") {
       query = query.eq("category", category);
     }
 
