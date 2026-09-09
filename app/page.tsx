@@ -65,6 +65,31 @@ interface SignalItem {
   outcomes?: OutcomeData[];
 }
 
+interface GainerNewsItem {
+  headline: string;
+  body: string | null;
+  url: string | null;
+  source: string;
+  feed_name: string | null;
+  published_at: string;
+  sentiment_score: number | null;
+}
+
+interface GainerStock {
+  symbol: string;
+  name: string;
+  last_price: number;
+  prev_close: number;
+  change_pct: number;
+  volume: number;
+  high: number | null;
+  low: number | null;
+  open: number | null;
+  event_type: string;
+  published_at: string;
+  related_news: GainerNewsItem[];
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -98,6 +123,8 @@ function getSourceStyle(source: string): { bg: string; text: string; label: stri
       return { bg: "bg-sky-500/15 border-sky-500/30", text: "text-sky-400", label: "FRED" };
     case "newsapi":
       return { bg: "bg-indigo-500/15 border-indigo-500/30", text: "text-indigo-400", label: "NEWS" };
+    case "upstox":
+      return { bg: "bg-violet-500/15 border-violet-500/30", text: "text-violet-400", label: "UPSTOX" };
     default:
       return { bg: "bg-slate-500/15 border-slate-500/30", text: "text-slate-400", label: source.toUpperCase() };
   }
@@ -125,7 +152,11 @@ function getEventTypeIcon(meta: Record<string, unknown>): string {
 }
 
 function isNewsEvent(evt: RawEvent): boolean {
-  return evt.source === "rss" || evt.source === "newsapi";
+  if (evt.source === "rss" || evt.source === "newsapi") return true;
+  // Upstox equity news articles also count as news
+  const meta = evt.meta as Record<string, unknown>;
+  if (evt.source === "upstox" && meta?.event_type === "news") return true;
+  return false;
 }
 
 function isBaselineEvent(evt: RawEvent): boolean {
@@ -161,6 +192,10 @@ export default function Dashboard() {
     pnl_percent: string;
   }>({ acted_on: false, outcome: "no_action", notes: "", pnl_percent: "" });
 
+  const [topGainers, setTopGainers] = useState<GainerStock[]>([]);
+  const [expandedGainer, setExpandedGainer] = useState<string | null>(null);
+  const [gainersLoading, setGainersLoading] = useState(false);
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
@@ -185,6 +220,23 @@ export default function Dashboard() {
       const signalsData = await signalsRes.json();
       if (eventsData.events) setEvents(eventsData.events);
       if (signalsData.signals) setSignals(signalsData.signals);
+
+      // Fetch top gainers when equities filter is active
+      if (sectorFilter === "equities") {
+        setGainersLoading(true);
+        try {
+          const gainersRes = await fetch("/api/top-gainers");
+          const gainersData = await gainersRes.json();
+          if (gainersData.gainers) setTopGainers(gainersData.gainers);
+        } catch (gErr) {
+          console.error("Failed to load top gainers", gErr);
+        } finally {
+          setGainersLoading(false);
+        }
+      } else {
+        setTopGainers([]);
+      }
+
       setLastUpdated(new Date());
     } catch (err) {
       console.error("Failed to load dashboard data", err);
@@ -237,6 +289,9 @@ export default function Dashboard() {
         e.category === "natural_gas" ||
         e.category === "commodities"
       );
+    }
+    if (sectorFilter === "equities") {
+      return e.category === "equities" || e.category === "equities_india";
     }
     return e.category === sectorFilter;
   });
@@ -347,6 +402,19 @@ export default function Dashboard() {
     if (f.includes("bullionstar")) {
       return { bg: "bg-yellow-600/15", text: "text-yellow-400", border: "border-yellow-600/30", label: "BULLIONSTAR" };
     }
+    // Indian financial news outlets
+    if (f.includes("economic times") || f.includes("et stocks") || f.includes("et market")) {
+      return { bg: "bg-rose-500/15", text: "text-rose-400", border: "border-rose-500/30", label: "ECONOMIC TIMES" };
+    }
+    if (f.includes("livemint") || f.includes("mint")) {
+      return { bg: "bg-teal-500/15", text: "text-teal-400", border: "border-teal-500/30", label: "LIVEMINT" };
+    }
+    if (f.includes("business standard")) {
+      return { bg: "bg-red-500/15", text: "text-red-400", border: "border-red-500/30", label: "BIZ STANDARD" };
+    }
+    if (f.includes("upstox") || f.includes("equit")) {
+      return { bg: "bg-violet-500/15", text: "text-violet-400", border: "border-violet-500/30", label: "UPSTOX" };
+    }
     return { bg: "bg-blue-500/15", text: "text-blue-400", border: "border-blue-500/30", label: feedName?.toUpperCase() || "NEWS" };
   }
 
@@ -354,7 +422,7 @@ export default function Dashboard() {
   const renderNewsCard = (evt: RawEvent) => {
     const enrichment = evt.enriched_events?.[0];
     const meta = (evt.meta || {}) as Record<string, unknown>;
-    const feedName = (meta.feed_name as string) || "Crypto News";
+    const feedName = (meta.feed_name as string) || (meta.instrument_name as string) || (evt.source === "upstox" ? "Equities" : "Crypto News");
     const author = meta.author as string | undefined;
     const tags = (meta.tags as string[]) || [];
     const outlet = getOutletStyle(feedName);
@@ -626,6 +694,175 @@ export default function Dashboard() {
                   </span>
                 </div>
 
+                {/* ═══ TOP GAINERS SECTION (Equities only) ═══ */}
+                {sectorFilter === "equities" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 tracking-wider">
+                        🚀 Top Gainers (Recent)
+                      </span>
+                      <div className="flex-1 h-px bg-emerald-500/20" />
+                      <span className="text-[10px] text-slate-600 font-mono">
+                        {topGainers.length} stocks
+                      </span>
+                    </div>
+
+                    {gainersLoading && topGainers.length === 0 ? (
+                      <div className="glass-panel rounded-xl p-6 text-center">
+                        <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                        <p className="text-[11px] text-slate-500 font-mono">Scanning top gainers...</p>
+                      </div>
+                    ) : topGainers.length === 0 ? (
+                      <div className="glass-panel rounded-xl p-6 text-center border border-white/5">
+                        <div className="text-2xl mb-2">📊</div>
+                        <p className="text-xs text-slate-500">No gainer data available yet. Run equities ingestion during market hours.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                        {topGainers.map((gainer) => {
+                          const isExpanded = expandedGainer === gainer.symbol;
+                          const hasNews = gainer.related_news.length > 0;
+
+                          return (
+                            <div
+                              key={gainer.symbol}
+                              className={`glass-panel rounded-xl border transition-all duration-200 cursor-pointer ${
+                                isExpanded
+                                  ? "border-emerald-500/40 bg-emerald-950/20 col-span-1 sm:col-span-2"
+                                  : "border-white/8 hover:border-emerald-500/25"
+                              }`}
+                              onClick={() => setExpandedGainer(isExpanded ? null : gainer.symbol)}
+                            >
+                              {/* Card Header */}
+                              <div className="p-3.5 space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm font-bold text-white">{gainer.name}</span>
+                                    {gainer.event_type === "big_mover" && (
+                                      <span className="px-1.5 py-0.5 text-[8px] font-mono font-bold uppercase rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">
+                                        🔥 BIG MOVE
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                                      ▲ +{gainer.change_pct.toFixed(2)}%
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {/* Price Row */}
+                                <div className="flex items-baseline justify-between">
+                                  <span className="text-lg font-bold text-white font-mono">
+                                    ₹{gainer.last_price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500 font-mono">
+                                    Prev: ₹{gainer.prev_close.toFixed(2)}
+                                  </span>
+                                </div>
+
+                                {/* Stats Row */}
+                                <div className="flex items-center gap-3 text-[10px] text-slate-400">
+                                  {gainer.volume > 0 && (
+                                    <span className="font-mono">
+                                      Vol: {gainer.volume.toLocaleString()}
+                                    </span>
+                                  )}
+                                  {gainer.high && gainer.low && (
+                                    <span className="font-mono">
+                                      H/L: ₹{gainer.high.toFixed(0)}/₹{gainer.low.toFixed(0)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* News indicator */}
+                                {hasNews && !isExpanded && (
+                                  <div className="flex items-center gap-1.5 pt-1 border-t border-white/5">
+                                    <span className="text-[9px] text-cyan-400 font-mono">
+                                      📰 {gainer.related_news.length} related news
+                                    </span>
+                                    <span className="text-[9px] text-slate-600">— tap to expand</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Expanded: Related News */}
+                              {isExpanded && (
+                                <div className="border-t border-emerald-500/20 p-3.5 space-y-2">
+                                  <div className="flex items-center gap-1.5 mb-1">
+                                    <span className="text-[9px] font-mono font-bold text-cyan-400 uppercase tracking-wider">
+                                      📰 Why {gainer.name} is gaining
+                                    </span>
+                                  </div>
+
+                                  {gainer.related_news.length === 0 ? (
+                                    <p className="text-[11px] text-slate-500 italic">
+                                      No specific news found for {gainer.name} today. The gain may be driven by broader market sentiment or sector rotation.
+                                    </p>
+                                  ) : (
+                                    <div className="space-y-2">
+                                      {gainer.related_news.map((news, idx) => {
+                                        const feedLabel = news.feed_name || news.source.toUpperCase();
+                                        const sentColor =
+                                          news.sentiment_score !== null && news.sentiment_score > 0.2
+                                            ? "text-emerald-400"
+                                            : news.sentiment_score !== null && news.sentiment_score < -0.2
+                                              ? "text-rose-400"
+                                              : "text-slate-400";
+
+                                        return (
+                                          <div
+                                            key={idx}
+                                            className="p-2.5 rounded-lg bg-slate-900/60 border border-white/5 space-y-1"
+                                            onClick={(e) => e.stopPropagation()}
+                                          >
+                                            <div className="flex items-center gap-2">
+                                              <span className="px-1.5 py-0.5 text-[8px] font-mono font-bold uppercase rounded bg-slate-800 text-slate-300 border border-white/10">
+                                                {feedLabel}
+                                              </span>
+                                              <span className="text-[9px] text-slate-500 font-mono">
+                                                {timeAgo(news.published_at)}
+                                              </span>
+                                              {news.sentiment_score !== null && (
+                                                <span className={`text-[9px] font-mono font-bold ${sentColor}`}>
+                                                  {news.sentiment_score > 0.2 ? "▲ Bullish" : news.sentiment_score < -0.2 ? "▼ Bearish" : "— Neutral"}
+                                                </span>
+                                              )}
+                                            </div>
+                                            <p className="text-[11px] text-slate-200 leading-snug font-medium">
+                                              {news.url ? (
+                                                <a
+                                                  href={news.url}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="hover:text-cyan-300 transition-colors"
+                                                >
+                                                  {news.headline} ↗
+                                                </a>
+                                              ) : (
+                                                news.headline
+                                              )}
+                                            </p>
+                                            {news.body && (
+                                              <p className="text-[10px] text-slate-400 leading-relaxed line-clamp-2">
+                                                {news.body.slice(0, 200)}{news.body.length > 200 ? "..." : ""}
+                                              </p>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* 2-Column Layout */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {/* LEFT: News */}
@@ -640,7 +877,7 @@ export default function Dashboard() {
 
                     {newsEvents.length === 0 ? (
                       <div className="glass-panel rounded-lg p-8 text-center">
-                        <p className="text-xs text-slate-500">No news articles yet. Run ₿ Crypto ingest.</p>
+                        <p className="text-xs text-slate-500">No news articles yet. Run the relevant ingestion.</p>
                       </div>
                     ) : (
                       <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">

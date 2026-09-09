@@ -117,6 +117,21 @@ async function runIngest() {
   } catch (err) {
     log(`   ❌ Metals Ingest Error: ${err.message}`);
   }
+
+  // Ingest Equities
+  try {
+    const equitiesRes = await fetchEndpoint("/api/ingest/equities");
+    const eqData = equitiesRes.data;
+    if (eqData && eqData.ok) {
+      const quotes = eqData.results?.market_quotes;
+      const news = eqData.results?.news;
+      log(`   📈 Equities: ${quotes?.instruments_fetched ?? 0} instruments fetched (${quotes?.inserted ?? 0} events new), ${news?.articles_fetched ?? 0} news articles (${news?.inserted ?? 0} new)`);
+    } else {
+      log(`   ⚠️ Equities Ingest Warning: ${JSON.stringify(eqData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Equities Ingest Error: ${err.message}`);
+  }
 }
 
 async function runEnrichment() {
