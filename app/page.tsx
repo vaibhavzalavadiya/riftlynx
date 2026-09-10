@@ -192,7 +192,9 @@ export default function Dashboard() {
     pnl_percent: string;
   }>({ acted_on: false, outcome: "no_action", notes: "", pnl_percent: "" });
 
-  const [topGainers, setTopGainers] = useState<GainerStock[]>([]);
+  const [allGainers, setAllGainers] = useState<GainerStock[]>([]);
+  const [foGainers, setFoGainers] = useState<GainerStock[]>([]);
+  const [gainersTab, setGainersTab] = useState<"all" | "fo">("all");
   const [expandedGainer, setExpandedGainer] = useState<string | null>(null);
   const [gainersLoading, setGainersLoading] = useState(false);
 
@@ -227,14 +229,16 @@ export default function Dashboard() {
         try {
           const gainersRes = await fetch("/api/top-gainers");
           const gainersData = await gainersRes.json();
-          if (gainersData.gainers) setTopGainers(gainersData.gainers);
+          if (gainersData.all_gainers) setAllGainers(gainersData.all_gainers);
+          if (gainersData.fo_gainers) setFoGainers(gainersData.fo_gainers);
         } catch (gErr) {
           console.error("Failed to load top gainers", gErr);
         } finally {
           setGainersLoading(false);
         }
       } else {
-        setTopGainers([]);
+        setAllGainers([]);
+        setFoGainers([]);
       }
 
       setLastUpdated(new Date());
@@ -695,31 +699,59 @@ export default function Dashboard() {
                 </div>
 
                 {/* ═══ TOP GAINERS SECTION (Equities only) ═══ */}
-                {sectorFilter === "equities" && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 tracking-wider">
-                        🚀 Top Gainers (Recent)
-                      </span>
-                      <div className="flex-1 h-px bg-emerald-500/20" />
-                      <span className="text-[10px] text-slate-600 font-mono">
-                        {topGainers.length} stocks
-                      </span>
-                    </div>
+                {sectorFilter === "equities" && (() => {
+                  const currentGainers = gainersTab === "all" ? allGainers : foGainers;
+                  
+                  return (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 tracking-wider">
+                          🚀 Top Gainers (Recent)
+                        </span>
+                        
+                        {/* Tab Toggle */}
+                        <div className="flex bg-slate-900/80 p-0.5 rounded-md border border-white/10 ml-2">
+                          <button
+                            onClick={() => setGainersTab("all")}
+                            className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${
+                              gainersTab === "all" 
+                                ? "bg-emerald-500/20 text-emerald-400" 
+                                : "text-slate-500 hover:text-slate-300"
+                            }`}
+                          >
+                            All Securities
+                          </button>
+                          <button
+                            onClick={() => setGainersTab("fo")}
+                            className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${
+                              gainersTab === "fo" 
+                                ? "bg-emerald-500/20 text-emerald-400" 
+                                : "text-slate-500 hover:text-slate-300"
+                            }`}
+                          >
+                            F&O
+                          </button>
+                        </div>
+                        
+                        <div className="flex-1 h-px bg-emerald-500/20" />
+                        <span className="text-[10px] text-slate-600 font-mono">
+                          {currentGainers.length} stocks
+                        </span>
+                      </div>
 
-                    {gainersLoading && topGainers.length === 0 ? (
-                      <div className="glass-panel rounded-xl p-6 text-center">
-                        <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                        <p className="text-[11px] text-slate-500 font-mono">Scanning top gainers...</p>
-                      </div>
-                    ) : topGainers.length === 0 ? (
-                      <div className="glass-panel rounded-xl p-6 text-center border border-white/5">
-                        <div className="text-2xl mb-2">📊</div>
-                        <p className="text-xs text-slate-500">No gainer data available yet. Run equities ingestion during market hours.</p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                        {topGainers.map((gainer) => {
+                      {gainersLoading && currentGainers.length === 0 ? (
+                        <div className="glass-panel rounded-xl p-6 text-center">
+                          <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                          <p className="text-[11px] text-slate-500 font-mono">Scanning top gainers...</p>
+                        </div>
+                      ) : currentGainers.length === 0 ? (
+                        <div className="glass-panel rounded-xl p-6 text-center border border-white/5">
+                          <div className="text-2xl mb-2">📊</div>
+                          <p className="text-xs text-slate-500">No gainer data available yet. Run equities ingestion during market hours.</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                          {currentGainers.map((gainer) => {
                           const isExpanded = expandedGainer === gainer.symbol;
                           const hasNews = gainer.related_news.length > 0;
 
@@ -861,7 +893,8 @@ export default function Dashboard() {
                       </div>
                     )}
                   </div>
-                )}
+                );
+                })()}
 
                 {/* 2-Column Layout */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

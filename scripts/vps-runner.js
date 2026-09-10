@@ -132,6 +132,19 @@ async function runIngest() {
   } catch (err) {
     log(`   ❌ Equities Ingest Error: ${err.message}`);
   }
+
+  // Ingest Top Gainers (NSE Live & Google News)
+  try {
+    const tgRes = await fetchEndpoint("/api/ingest/top-gainers");
+    const tgData = tgRes.data;
+    if (tgData && tgData.ok) {
+      log(`   🚀 Top Gainers: ${tgData.gainers_processed ?? 0} gainers processed, ${tgData.news_fetched ?? 0} Google News articles fetched (${tgData.inserted ?? 0} total events inserted)`);
+    } else {
+      log(`   ⚠️ Top Gainers Ingest Warning: ${JSON.stringify(tgData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Top Gainers Ingest Error: ${err.message}`);
+  }
 }
 
 async function runEnrichment() {

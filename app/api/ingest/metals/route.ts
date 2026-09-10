@@ -310,20 +310,25 @@ function detectMetalEvents(
       });
     }
 
-    // ── First Run: Baseline ──
-    if (!prev) {
-      const inrStr = inr ? ` | ₹${Math.round(inr.price).toLocaleString()}/${unit}` : "";
-      events.push({
-        source: "gold_api",
-        category,
-        headline: `🥇 ${metalName} Baseline: $${usd.price.toFixed(2)}/${unit}${inrStr}`,
-        body: `${metalName} spot price captured. ${gsRatio ? `Gold/Silver Ratio: ${gsRatio.toFixed(1)}` : ""}`,
-        url: null,
-        external_id: `gold_api:baseline:${symbol}:${dateKey}`,
-        meta: { ...baseMeta, event_type: "baseline" },
-        published_at: now,
-      });
-    }
+    // ── Always emit a fresh price snapshot ──
+    // Use hourly key so the dashboard always has a recent gold/silver price
+    // (previously only emitted on first run, causing stale 3-day-old data)
+    const hourKey = now.slice(0, 13); // "2026-09-10T19"
+    const inrStr = inr ? ` | ₹${Math.round(inr.price).toLocaleString()}/${unit}` : "";
+    const changeStr = changePct !== 0
+      ? ` (${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%)`
+      : "";
+
+    events.push({
+      source: "gold_api",
+      category,
+      headline: `🥇 ${metalName} Baseline: $${usd.price.toFixed(2)}/${unit}${inrStr}`,
+      body: `${metalName} spot price captured${changeStr}. ${gsRatio ? `Gold/Silver Ratio: ${gsRatio.toFixed(1)}` : ""}`,
+      url: null,
+      external_id: `gold_api:baseline:${symbol}:${hourKey}`,
+      meta: { ...baseMeta, event_type: "baseline" },
+      published_at: now,
+    });
   }
 
   // ── Gold/Silver Ratio Extreme ──
@@ -603,11 +608,13 @@ async function upsertEvents(
     return { inserted: 0, skipped: 0 };
   }
 
+  // Use ignoreDuplicates: false so gold/silver baseline events get UPDATED
+  // with fresh prices within the same hourly window
   const { data, error } = await supabaseAdmin
     .from("raw_events")
     .upsert(events, {
       onConflict: "source,external_id",
-      ignoreDuplicates: true,
+      ignoreDuplicates: false,
     })
     .select("id");
 
