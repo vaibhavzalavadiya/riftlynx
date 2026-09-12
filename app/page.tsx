@@ -844,8 +844,8 @@ export default function Dashboard() {
                           <button
                             onClick={() => setGainersTab("all")}
                             className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${gainersTab === "all"
-                                ? "bg-emerald-500/20 text-emerald-400"
-                                : "text-slate-500 hover:text-slate-300"
+                              ? "bg-emerald-500/20 text-emerald-400"
+                              : "text-slate-500 hover:text-slate-300"
                               }`}
                           >
                             All Securities
@@ -853,8 +853,8 @@ export default function Dashboard() {
                           <button
                             onClick={() => setGainersTab("fo")}
                             className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${gainersTab === "fo"
-                                ? "bg-emerald-500/20 text-emerald-400"
-                                : "text-slate-500 hover:text-slate-300"
+                              ? "bg-emerald-500/20 text-emerald-400"
+                              : "text-slate-500 hover:text-slate-300"
                               }`}
                           >
                             F&O
@@ -887,8 +887,8 @@ export default function Dashboard() {
                               <div
                                 key={gainer.symbol}
                                 className={`glass-panel rounded-xl border transition-all duration-200 cursor-pointer ${isExpanded
-                                    ? "border-emerald-500/40 bg-emerald-950/20 col-span-1 sm:col-span-2"
-                                    : "border-white/8 hover:border-emerald-500/25"
+                                  ? "border-emerald-500/40 bg-emerald-950/20 col-span-1 sm:col-span-2"
+                                  : "border-white/8 hover:border-emerald-500/25"
                                   }`}
                                 onClick={() => setExpandedGainer(isExpanded ? null : gainer.symbol)}
                               >
@@ -1381,11 +1381,6 @@ export default function Dashboard() {
                   ))}
                 </div>
               </div>
-            )}
-
-            {/* ════════════ ASK AI (Chat) ════════════ */}
-            {activeTab === "ask" && (
-              <ChatWindow />
             )}
           </>
         )}
