@@ -124,9 +124,9 @@ export default function AnalyticsDashboard() {
                     <span className="font-bold text-white">{b.win_rate}% Win Rate</span>
                   </div>
                   <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden flex">
-                    <div className="bg-emerald-500" style={{ width: \`\${(b.wins / Math.max(1, b.count)) * 100}%\` }} title="Wins" />
-                    <div className="bg-rose-500" style={{ width: \`\${(b.losses / Math.max(1, b.count)) * 100}%\` }} title="Losses" />
-                    <div className="bg-slate-700" style={{ width: \`\${(b.neutral / Math.max(1, b.count)) * 100}%\` }} title="Neutral" />
+                    <div className="bg-emerald-500" style={{ width: `${(b.wins / Math.max(1, b.count)) * 100}%` }} title="Wins" />
+                    <div className="bg-rose-500" style={{ width: `${(b.losses / Math.max(1, b.count)) * 100}%` }} title="Losses" />
+                    <div className="bg-slate-700" style={{ width: `${(b.neutral / Math.max(1, b.count)) * 100}%` }} title="Neutral" />
                   </div>
                   <div className="flex justify-between text-[10px] text-slate-500">
                     <span>{b.count} signals tracked</span>
@@ -152,9 +152,9 @@ export default function AnalyticsDashboard() {
                   </div>
                   <div className="flex-1 flex items-center gap-2">
                     <div className="h-1.5 flex-1 bg-slate-800 rounded-full overflow-hidden flex">
-                      <div className="bg-emerald-400" style={{ width: \`\${(s.bullish / s.event_count) * 100}%\` }} />
-                      <div className="bg-slate-600" style={{ width: \`\${(s.neutral / s.event_count) * 100}%\` }} />
-                      <div className="bg-rose-400" style={{ width: \`\${(s.bearish / s.event_count) * 100}%\` }} />
+                      <div className="bg-emerald-400" style={{ width: `${(s.bullish / s.event_count) * 100}%` }} />
+                      <div className="bg-slate-600" style={{ width: `${(s.neutral / s.event_count) * 100}%` }} />
+                      <div className="bg-rose-400" style={{ width: `${(s.bearish / s.event_count) * 100}%` }} />
                     </div>
                   </div>
                   <div className="w-16 text-right text-xs font-mono font-bold">
@@ -213,7 +213,7 @@ function StatCard({ title, value, color }: { title: string; value: string | numb
   };
 
   return (
-    <div className={\`p-5 rounded-2xl border bg-gradient-to-b \${colors[color]} backdrop-blur-sm flex flex-col gap-1\`}>
+    <div className={`p-5 rounded-2xl border bg-gradient-to-b ${colors[color]} backdrop-blur-sm flex flex-col gap-1`}>
       <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">{title}</span>
       <span className="text-3xl font-bold font-mono tracking-tight text-white">{value}</span>
     </div>
