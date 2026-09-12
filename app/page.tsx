@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import ChatWindow from "@/components/ChatWindow";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -400,10 +399,10 @@ export default function Dashboard() {
 
   const watchlistSignals = signals.filter((s) => {
     if (!s.instruments_affected) return false;
-    
+
     // Convert current watchlist to a Set of uppercase tickers for fast lookup
     const activeWatchlistSet = new Set(watchlistTickers.map(t => t.ticker.toUpperCase()));
-    
+
     // Check if the signal affects any ticker in the user's watchlist
     const affectsWatchlist = s.instruments_affected.some(i => activeWatchlistSet.has(i.toUpperCase()));
     if (!affectsWatchlist) return false;
@@ -732,8 +731,8 @@ export default function Dashboard() {
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
                 className={`px-3 py-1.5 text-[11px] font-semibold rounded-md transition cursor-pointer flex items-center gap-1.5 ${activeTab === tab.key
-                    ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                    : "text-slate-500 hover:text-slate-300"
+                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                  : "text-slate-500 hover:text-slate-300"
                   }`}
               >
                 <span className="whitespace-nowrap">{tab.label}</span>
@@ -787,8 +786,8 @@ export default function Dashboard() {
                         key={s.key}
                         onClick={() => setSectorFilter(s.key)}
                         className={`px-3 py-1 text-[11px] rounded-md font-medium transition cursor-pointer whitespace-nowrap ${sectorFilter === s.key
-                            ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-                            : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
+                          ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                          : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
                           }`}
                       >
                         {s.label}
@@ -832,38 +831,36 @@ export default function Dashboard() {
                 {/* ═══ TOP GAINERS SECTION (Equities only) ═══ */}
                 {sectorFilter === "equities" && (() => {
                   const currentGainers = gainersTab === "all" ? allGainers : foGainers;
-                  
+
                   return (
                     <div className="space-y-3">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 tracking-wider">
                           🚀 Top Gainers (Recent)
                         </span>
-                        
+
                         {/* Tab Toggle */}
                         <div className="flex bg-slate-900/80 p-0.5 rounded-md border border-white/10 ml-2">
                           <button
                             onClick={() => setGainersTab("all")}
-                            className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${
-                              gainersTab === "all" 
-                                ? "bg-emerald-500/20 text-emerald-400" 
+                            className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${gainersTab === "all"
+                                ? "bg-emerald-500/20 text-emerald-400"
                                 : "text-slate-500 hover:text-slate-300"
-                            }`}
+                              }`}
                           >
                             All Securities
                           </button>
                           <button
                             onClick={() => setGainersTab("fo")}
-                            className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${
-                              gainersTab === "fo" 
-                                ? "bg-emerald-500/20 text-emerald-400" 
+                            className={`px-2 py-0.5 text-[9px] font-mono rounded transition-colors ${gainersTab === "fo"
+                                ? "bg-emerald-500/20 text-emerald-400"
                                 : "text-slate-500 hover:text-slate-300"
-                            }`}
+                              }`}
                           >
                             F&O
                           </button>
                         </div>
-                        
+
                         <div className="flex-1 h-px bg-emerald-500/20" />
                         <span className="text-[10px] text-slate-600 font-mono">
                           {currentGainers.length} stocks
@@ -883,148 +880,147 @@ export default function Dashboard() {
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                           {currentGainers.map((gainer) => {
-                          const isExpanded = expandedGainer === gainer.symbol;
-                          const hasNews = gainer.related_news.length > 0;
+                            const isExpanded = expandedGainer === gainer.symbol;
+                            const hasNews = gainer.related_news.length > 0;
 
-                          return (
-                            <div
-                              key={gainer.symbol}
-                              className={`glass-panel rounded-xl border transition-all duration-200 cursor-pointer ${
-                                isExpanded
-                                  ? "border-emerald-500/40 bg-emerald-950/20 col-span-1 sm:col-span-2"
-                                  : "border-white/8 hover:border-emerald-500/25"
-                              }`}
-                              onClick={() => setExpandedGainer(isExpanded ? null : gainer.symbol)}
-                            >
-                              {/* Card Header */}
-                              <div className="p-3.5 space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-sm font-bold text-white">{gainer.name}</span>
-                                    {gainer.event_type === "big_mover" && (
-                                      <span className="px-1.5 py-0.5 text-[8px] font-mono font-bold uppercase rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">
-                                        🔥 BIG MOVE
+                            return (
+                              <div
+                                key={gainer.symbol}
+                                className={`glass-panel rounded-xl border transition-all duration-200 cursor-pointer ${isExpanded
+                                    ? "border-emerald-500/40 bg-emerald-950/20 col-span-1 sm:col-span-2"
+                                    : "border-white/8 hover:border-emerald-500/25"
+                                  }`}
+                                onClick={() => setExpandedGainer(isExpanded ? null : gainer.symbol)}
+                              >
+                                {/* Card Header */}
+                                <div className="p-3.5 space-y-2">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-sm font-bold text-white">{gainer.name}</span>
+                                      {gainer.event_type === "big_mover" && (
+                                        <span className="px-1.5 py-0.5 text-[8px] font-mono font-bold uppercase rounded bg-orange-500/15 text-orange-400 border border-orange-500/25">
+                                          🔥 BIG MOVE
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                                        ▲ +{gainer.change_pct.toFixed(2)}%
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Price Row */}
+                                  <div className="flex items-baseline justify-between">
+                                    <span className="text-lg font-bold text-white font-mono">
+                                      ₹{gainer.last_price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                    <span className="text-[10px] text-slate-500 font-mono">
+                                      Prev: ₹{gainer.prev_close.toFixed(2)}
+                                    </span>
+                                  </div>
+
+                                  {/* Stats Row */}
+                                  <div className="flex items-center gap-3 text-[10px] text-slate-400">
+                                    {gainer.volume > 0 && (
+                                      <span className="font-mono">
+                                        Vol: {gainer.volume.toLocaleString()}
+                                      </span>
+                                    )}
+                                    {gainer.high && gainer.low && (
+                                      <span className="font-mono">
+                                        H/L: ₹{gainer.high.toFixed(0)}/₹{gainer.low.toFixed(0)}
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-1">
-                                    <span className="text-[10px] text-emerald-400 font-mono font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                                      ▲ +{gainer.change_pct.toFixed(2)}%
-                                    </span>
-                                  </div>
-                                </div>
 
-                                {/* Price Row */}
-                                <div className="flex items-baseline justify-between">
-                                  <span className="text-lg font-bold text-white font-mono">
-                                    ₹{gainer.last_price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                  </span>
-                                  <span className="text-[10px] text-slate-500 font-mono">
-                                    Prev: ₹{gainer.prev_close.toFixed(2)}
-                                  </span>
-                                </div>
-
-                                {/* Stats Row */}
-                                <div className="flex items-center gap-3 text-[10px] text-slate-400">
-                                  {gainer.volume > 0 && (
-                                    <span className="font-mono">
-                                      Vol: {gainer.volume.toLocaleString()}
-                                    </span>
-                                  )}
-                                  {gainer.high && gainer.low && (
-                                    <span className="font-mono">
-                                      H/L: ₹{gainer.high.toFixed(0)}/₹{gainer.low.toFixed(0)}
-                                    </span>
-                                  )}
-                                </div>
-
-                                {/* News indicator */}
-                                {hasNews && !isExpanded && (
-                                  <div className="flex items-center gap-1.5 pt-1 border-t border-white/5">
-                                    <span className="text-[9px] text-cyan-400 font-mono">
-                                      📰 {gainer.related_news.length} related news
-                                    </span>
-                                    <span className="text-[9px] text-slate-600">— tap to expand</span>
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Expanded: Related News */}
-                              {isExpanded && (
-                                <div className="border-t border-emerald-500/20 p-3.5 space-y-2">
-                                  <div className="flex items-center gap-1.5 mb-1">
-                                    <span className="text-[9px] font-mono font-bold text-cyan-400 uppercase tracking-wider">
-                                      📰 Why {gainer.name} is gaining
-                                    </span>
-                                  </div>
-
-                                  {gainer.related_news.length === 0 ? (
-                                    <p className="text-[11px] text-slate-500 italic">
-                                      No specific news found for {gainer.name} today. The gain may be driven by broader market sentiment or sector rotation.
-                                    </p>
-                                  ) : (
-                                    <div className="space-y-2">
-                                      {gainer.related_news.map((news, idx) => {
-                                        const feedLabel = news.feed_name || news.source.toUpperCase();
-                                        const sentColor =
-                                          news.sentiment_score !== null && news.sentiment_score > 0.2
-                                            ? "text-emerald-400"
-                                            : news.sentiment_score !== null && news.sentiment_score < -0.2
-                                              ? "text-rose-400"
-                                              : "text-slate-400";
-
-                                        return (
-                                          <div
-                                            key={idx}
-                                            className="p-2.5 rounded-lg bg-slate-900/60 border border-white/5 space-y-1"
-                                            onClick={(e) => e.stopPropagation()}
-                                          >
-                                            <div className="flex items-center gap-2">
-                                              <span className="px-1.5 py-0.5 text-[8px] font-mono font-bold uppercase rounded bg-slate-800 text-slate-300 border border-white/10">
-                                                {feedLabel}
-                                              </span>
-                                              <span className="text-[9px] text-slate-500 font-mono">
-                                                {timeAgo(news.published_at)}
-                                              </span>
-                                              {news.sentiment_score !== null && (
-                                                <span className={`text-[9px] font-mono font-bold ${sentColor}`}>
-                                                  {news.sentiment_score > 0.2 ? "▲ Bullish" : news.sentiment_score < -0.2 ? "▼ Bearish" : "— Neutral"}
-                                                </span>
-                                              )}
-                                            </div>
-                                            <p className="text-[11px] text-slate-200 leading-snug font-medium">
-                                              {news.url ? (
-                                                <a
-                                                  href={news.url}
-                                                  target="_blank"
-                                                  rel="noopener noreferrer"
-                                                  className="hover:text-cyan-300 transition-colors"
-                                                >
-                                                  {news.headline} ↗
-                                                </a>
-                                              ) : (
-                                                news.headline
-                                              )}
-                                            </p>
-                                            {news.body && (
-                                              <p className="text-[10px] text-slate-400 leading-relaxed line-clamp-2">
-                                                {news.body.slice(0, 200)}{news.body.length > 200 ? "..." : ""}
-                                              </p>
-                                            )}
-                                          </div>
-                                        );
-                                      })}
+                                  {/* News indicator */}
+                                  {hasNews && !isExpanded && (
+                                    <div className="flex items-center gap-1.5 pt-1 border-t border-white/5">
+                                      <span className="text-[9px] text-cyan-400 font-mono">
+                                        📰 {gainer.related_news.length} related news
+                                      </span>
+                                      <span className="text-[9px] text-slate-600">— tap to expand</span>
                                     </div>
                                   )}
                                 </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
+
+                                {/* Expanded: Related News */}
+                                {isExpanded && (
+                                  <div className="border-t border-emerald-500/20 p-3.5 space-y-2">
+                                    <div className="flex items-center gap-1.5 mb-1">
+                                      <span className="text-[9px] font-mono font-bold text-cyan-400 uppercase tracking-wider">
+                                        📰 Why {gainer.name} is gaining
+                                      </span>
+                                    </div>
+
+                                    {gainer.related_news.length === 0 ? (
+                                      <p className="text-[11px] text-slate-500 italic">
+                                        No specific news found for {gainer.name} today. The gain may be driven by broader market sentiment or sector rotation.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-2">
+                                        {gainer.related_news.map((news, idx) => {
+                                          const feedLabel = news.feed_name || news.source.toUpperCase();
+                                          const sentColor =
+                                            news.sentiment_score !== null && news.sentiment_score > 0.2
+                                              ? "text-emerald-400"
+                                              : news.sentiment_score !== null && news.sentiment_score < -0.2
+                                                ? "text-rose-400"
+                                                : "text-slate-400";
+
+                                          return (
+                                            <div
+                                              key={idx}
+                                              className="p-2.5 rounded-lg bg-slate-900/60 border border-white/5 space-y-1"
+                                              onClick={(e) => e.stopPropagation()}
+                                            >
+                                              <div className="flex items-center gap-2">
+                                                <span className="px-1.5 py-0.5 text-[8px] font-mono font-bold uppercase rounded bg-slate-800 text-slate-300 border border-white/10">
+                                                  {feedLabel}
+                                                </span>
+                                                <span className="text-[9px] text-slate-500 font-mono">
+                                                  {timeAgo(news.published_at)}
+                                                </span>
+                                                {news.sentiment_score !== null && (
+                                                  <span className={`text-[9px] font-mono font-bold ${sentColor}`}>
+                                                    {news.sentiment_score > 0.2 ? "▲ Bullish" : news.sentiment_score < -0.2 ? "▼ Bearish" : "— Neutral"}
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <p className="text-[11px] text-slate-200 leading-snug font-medium">
+                                                {news.url ? (
+                                                  <a
+                                                    href={news.url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="hover:text-cyan-300 transition-colors"
+                                                  >
+                                                    {news.headline} ↗
+                                                  </a>
+                                                ) : (
+                                                  news.headline
+                                                )}
+                                              </p>
+                                              {news.body && (
+                                                <p className="text-[10px] text-slate-400 leading-relaxed line-clamp-2">
+                                                  {news.body.slice(0, 200)}{news.body.length > 200 ? "..." : ""}
+                                                </p>
+                                              )}
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
                 })()}
 
                 {/* 2-Column Layout */}
@@ -1141,10 +1137,10 @@ export default function Dashboard() {
                               {sig.outcomes && sig.outcomes.length > 0 ? (
                                 <span
                                   className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold capitalize ${sig.outcomes[0].outcome === "win"
-                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                      : sig.outcomes[0].outcome === "loss"
-                                        ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                                        : "bg-slate-800 text-slate-300 border border-white/10"
+                                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                    : sig.outcomes[0].outcome === "loss"
+                                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                      : "bg-slate-800 text-slate-300 border border-white/10"
                                     }`}
                                 >
                                   {sig.outcomes[0].outcome}
@@ -1286,8 +1282,8 @@ export default function Dashboard() {
                     <button
                       onClick={() => setSelectedWatchlistTicker(null)}
                       className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === null
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                          : "bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5"
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                        : "bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5"
                         }`}
                     >
                       ALL
@@ -1297,8 +1293,8 @@ export default function Dashboard() {
                         <button
                           onClick={() => setSelectedWatchlistTicker(t.ticker)}
                           className={`px-2.5 py-1 pr-6 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === t.ticker
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                              : "bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5"
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                            : "bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5"
                             }`}
                         >
                           ${t.ticker}
