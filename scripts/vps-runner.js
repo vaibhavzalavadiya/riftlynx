@@ -145,6 +145,36 @@ async function runIngest() {
   } catch (err) {
     log(`   ❌ Top Gainers Ingest Error: ${err.message}`);
   }
+
+  // Ingest Global Macro Data (FRED + macro news RSS)
+  try {
+    const macroRes = await fetchEndpoint("/api/ingest/macro");
+    const macroData = macroRes.data;
+    if (macroData && macroData.ok) {
+      const fred = macroData.results?.fred_macro;
+      const news = macroData.results?.macro_news;
+      log(`   🌍 Macro: ${fred?.series_fetched ?? 0} FRED series (${fred?.inserted ?? 0} new), ${news?.articles_fetched ?? 0} global news articles (${news?.inserted ?? 0} new)`);
+    } else {
+      log(`   ⚠️ Macro Ingest Warning: ${JSON.stringify(macroData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Macro Ingest Error: ${err.message}`);
+  }
+
+  // Ingest India Macro Data (FRED India + India economy news RSS)
+  try {
+    const indiaRes = await fetchEndpoint("/api/ingest/india-macro");
+    const indiaData = indiaRes.data;
+    if (indiaData && indiaData.ok) {
+      const fred = indiaData.results?.india_fred;
+      const news = indiaData.results?.india_news;
+      log(`   🇮🇳 India Macro: ${fred?.series_fetched ?? 0} FRED India series (${fred?.inserted ?? 0} new), ${news?.articles_fetched ?? 0} India economy articles (${news?.inserted ?? 0} new)`);
+    } else {
+      log(`   ⚠️ India Macro Ingest Warning: ${JSON.stringify(indiaData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ India Macro Ingest Error: ${err.message}`);
+  }
 }
 
 async function runEnrichment() {

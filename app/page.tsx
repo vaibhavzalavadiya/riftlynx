@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import ChatWindow from "@/components/ChatWindow";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -138,7 +140,22 @@ function getSectorStyle(category: string): { emoji: string; color: string; label
   if (category === "crude_oil") return { emoji: "🛢️", color: "text-orange-400", label: "Crude Oil" };
   if (category === "natural_gas") return { emoji: "🔥", color: "text-sky-400", label: "Natural Gas" };
   if (category === "equities" || category === "equities_india") return { emoji: "📈", color: "text-emerald-400", label: "Equities" };
+  if (category === "macro") return { emoji: "🏛️", color: "text-sky-300", label: "Macro" };
+  if (category === "forex") return { emoji: "💱", color: "text-indigo-400", label: "Forex" };
+  if (category === "global_indices") return { emoji: "🌐", color: "text-blue-400", label: "Global Indices" };
+  if (category === "india_macro") return { emoji: "🇮🇳", color: "text-orange-300", label: "India Macro" };
+  if (category === "economic_calendar") return { emoji: "📅", color: "text-violet-400", label: "Economic Calendar" };
   return { emoji: "📊", color: "text-slate-400", label: category.replace("_", " ") };
+}
+
+// Market Overview ticker type
+interface MarketTicker {
+  ticker: string;
+  name: string;
+  value: number;
+  changePct: number;
+  unit: string;
+  category: string;
 }
 
 function getEventTypeIcon(meta: Record<string, unknown>): string {
@@ -166,14 +183,12 @@ function isBaselineEvent(evt: RawEvent): boolean {
   return meta?.event_type === "baseline";
 }
 
-const DEFAULT_WATCHLIST = ["GOLD", "SILVER", "WTI", "BRENT", "NG", "NIFTY", "SENSEX", "BTC", "ETH", "CL", "SOL", "XRP"];
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState<"signals" | "feed" | "watchlist" | "history">("feed");
+  const [activeTab, setActiveTab] = useState<"signals" | "feed" | "watchlist" | "history" | "ask">("feed");
   const [sectorFilter, setSectorFilter] = useState<string>("all");
   const [selectedWatchlistTicker, setSelectedWatchlistTicker] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -197,6 +212,9 @@ export default function Dashboard() {
   const [gainersTab, setGainersTab] = useState<"all" | "fo">("all");
   const [expandedGainer, setExpandedGainer] = useState<string | null>(null);
   const [gainersLoading, setGainersLoading] = useState(false);
+  const [marketTickers, setMarketTickers] = useState<MarketTicker[]>([]);
+  const [watchlistTickers, setWatchlistTickers] = useState<{ ticker: string; name: string }[]>([]);
+  const [newWatchlistTicker, setNewWatchlistTicker] = useState("");
 
   const fetchData = useCallback(async () => {
     try {
@@ -212,6 +230,10 @@ export default function Dashboard() {
         eventsUrl = "/api/events?limit=100&category=crypto";
       } else if (sectorFilter === "equities") {
         eventsUrl = "/api/events?limit=100&categories=equities,equities_india";
+      } else if (sectorFilter === "macro") {
+        eventsUrl = "/api/events?limit=100&categories=macro,forex,global_indices,economic_calendar";
+      } else if (sectorFilter === "india_macro") {
+        eventsUrl = "/api/events?limit=100&category=india_macro";
       }
 
       const [eventsRes, signalsRes] = await Promise.all([
@@ -241,6 +263,26 @@ export default function Dashboard() {
         setFoGainers([]);
       }
 
+      // Fetch market overview tickers from macro_snapshots
+      try {
+        const overviewRes = await fetch("/api/market-overview");
+        const overviewData = await overviewRes.json();
+        if (overviewData.tickers) setMarketTickers(overviewData.tickers);
+      } catch (oErr) {
+        console.error("Failed to load market overview", oErr);
+      }
+
+      // Fetch dynamic watchlist
+      try {
+        const wlRes = await fetch("/api/watchlist");
+        const wlData = await wlRes.json();
+        if (wlData.watchlist) {
+          setWatchlistTickers(wlData.watchlist);
+        }
+      } catch (wlErr) {
+        console.error("Failed to load watchlist", wlErr);
+      }
+
       setLastUpdated(new Date());
     } catch (err) {
       console.error("Failed to load dashboard data", err);
@@ -254,8 +296,6 @@ export default function Dashboard() {
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, [fetchData]);
-
-
 
   const saveOutcome = async (connectionId: string) => {
     try {
@@ -273,6 +313,39 @@ export default function Dashboard() {
     }
   };
 
+  // ── Watchlist handlers ──
+  const handleAddWatchlist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newWatchlistTicker.trim()) return;
+    try {
+      const res = await fetch("/api/watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticker: newWatchlistTicker.trim() }),
+      });
+      if (res.ok) {
+        setNewWatchlistTicker("");
+        fetchData();
+      }
+    } catch (err) {
+      console.error("Failed to add to watchlist", err);
+    }
+  };
+
+  const handleRemoveWatchlist = async (ticker: string) => {
+    try {
+      const res = await fetch(`/api/watchlist?ticker=${encodeURIComponent(ticker)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        if (selectedWatchlistTicker === ticker) setSelectedWatchlistTicker(null);
+        fetchData();
+      }
+    } catch (err) {
+      console.error("Failed to remove from watchlist", err);
+    }
+  };
+
   // ── Filtered data ──
 
   const displayEvents = events.filter((e) => !isBaselineEvent(e));
@@ -283,8 +356,7 @@ export default function Dashboard() {
       return (
         e.category === "gold" ||
         e.category === "silver" ||
-        e.category === "precious_metals" ||
-        e.category === "macro"
+        e.category === "precious_metals"
       );
     }
     if (sectorFilter === "energy") {
@@ -296,6 +368,17 @@ export default function Dashboard() {
     }
     if (sectorFilter === "equities") {
       return e.category === "equities" || e.category === "equities_india";
+    }
+    if (sectorFilter === "macro") {
+      return (
+        e.category === "macro" ||
+        e.category === "forex" ||
+        e.category === "global_indices" ||
+        e.category === "economic_calendar"
+      );
+    }
+    if (sectorFilter === "india_macro") {
+      return e.category === "india_macro";
     }
     return e.category === sectorFilter;
   });
@@ -316,14 +399,20 @@ export default function Dashboard() {
   const highConfidenceSignals = signals.filter((s) => s.confidence >= 70);
 
   const watchlistSignals = signals.filter((s) => {
-    if (!selectedWatchlistTicker) {
-      return s.instruments_affected?.some((inst) =>
-        DEFAULT_WATCHLIST.includes(inst.toUpperCase())
-      );
+    if (!s.instruments_affected) return false;
+    
+    // Convert current watchlist to a Set of uppercase tickers for fast lookup
+    const activeWatchlistSet = new Set(watchlistTickers.map(t => t.ticker.toUpperCase()));
+    
+    // Check if the signal affects any ticker in the user's watchlist
+    const affectsWatchlist = s.instruments_affected.some(i => activeWatchlistSet.has(i.toUpperCase()));
+    if (!affectsWatchlist) return false;
+
+    // If a specific ticker is selected, filter by that. Otherwise show all in watchlist.
+    if (selectedWatchlistTicker) {
+      return s.instruments_affected.some((i) => i.toUpperCase() === selectedWatchlistTicker.toUpperCase());
     }
-    return s.instruments_affected?.some(
-      (inst) => inst.toUpperCase() === selectedWatchlistTicker.toUpperCase()
-    );
+    return true;
   });
 
   // ── Sentiment badge ──
@@ -606,6 +695,14 @@ export default function Dashboard() {
           </div>
 
 
+          <div className="flex items-center gap-3">
+            <Link
+              href="/analytics"
+              className="px-3 py-1.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded text-[11px] font-bold font-mono transition flex items-center gap-2"
+            >
+              <span>📊</span> Analytics
+            </Link>
+          </div>
         </div>
 
         {/* Live Status Indicator */}
@@ -627,6 +724,7 @@ export default function Dashboard() {
             {[
               { key: "feed" as const, label: "Live Feed", count: displayEvents.length },
               { key: "signals" as const, label: "Signals", count: highConfidenceSignals.length },
+              { key: "ask" as const, label: "🧠 Ask AI" },
               { key: "watchlist" as const, label: "Watchlist", count: watchlistSignals.length },
               { key: "history" as const, label: "History", count: signals.length },
             ].map((tab) => (
@@ -639,12 +737,14 @@ export default function Dashboard() {
                   }`}
               >
                 <span className="whitespace-nowrap">{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono ${activeTab === tab.key ? "bg-cyan-400/20 text-cyan-300" : "bg-slate-800 text-slate-500"
-                    }`}
-                >
-                  {tab.count}
-                </span>
+                {tab.count !== undefined && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono ${activeTab === tab.key ? "bg-cyan-400/20 text-cyan-300" : "bg-slate-800 text-slate-500"
+                      }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -678,8 +778,10 @@ export default function Dashboard() {
                       { key: "all", label: "All" },
                       { key: "crypto", label: "₿ Crypto" },
                       { key: "metals", label: "🥇 Gold / Silver" },
-                      { key: "energy", label: "🛢️ Commodities / Energy" },
+                      { key: "energy", label: "🛢️ Commodities" },
                       { key: "equities", label: "📈 Equities" },
+                      { key: "macro", label: "🏛️ Macro / Forex" },
+                      { key: "india_macro", label: "🇮🇳 India Economy" },
                     ].map((s) => (
                       <button
                         key={s.key}
@@ -697,6 +799,35 @@ export default function Dashboard() {
                     {newsEvents.length} news · {marketEvents.length} alerts
                   </span>
                 </div>
+
+                {/* ═══ MARKET OVERVIEW STRIP ═══ */}
+                {marketTickers.length > 0 && (
+                  <div className="overflow-x-auto scrollbar-hide -mx-1">
+                    <div className="flex items-center gap-2 px-1 py-1 min-w-max">
+                      {marketTickers.map((t) => {
+                        const isUp = t.changePct >= 0;
+                        const changeColor = t.changePct === 0 ? "text-slate-500" : isUp ? "text-emerald-400" : "text-rose-400";
+                        const bgColor = t.changePct === 0 ? "bg-slate-900/60 border-white/5" : isUp ? "bg-emerald-950/30 border-emerald-500/15" : "bg-rose-950/30 border-rose-500/15";
+                        const valueStr = t.unit === "%" ? `${t.value.toFixed(2)}%` : t.value >= 1000 ? t.value.toLocaleString("en-US", { maximumFractionDigits: 0 }) : t.value.toFixed(2);
+
+                        return (
+                          <div
+                            key={t.ticker}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border ${bgColor} min-w-fit`}
+                          >
+                            <span className="text-[9px] font-mono font-bold text-slate-300 uppercase">{t.ticker}</span>
+                            <span className="text-[11px] font-mono font-bold text-white">{valueStr}</span>
+                            {t.changePct !== 0 && (
+                              <span className={`text-[9px] font-mono font-bold ${changeColor}`}>
+                                {isUp ? "▲" : "▼"} {isUp ? "+" : ""}{t.changePct.toFixed(2)}%
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* ═══ TOP GAINERS SECTION (Equities only) ═══ */}
                 {sectorFilter === "equities" && (() => {
@@ -1149,28 +1280,56 @@ export default function Dashboard() {
             {/* ════════════ WATCHLIST ════════════ */}
             {activeTab === "watchlist" && (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    onClick={() => setSelectedWatchlistTicker(null)}
-                    className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === null
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                        : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
-                      }`}
-                  >
-                    ALL
-                  </button>
-                  {DEFAULT_WATCHLIST.map((t) => (
+                {/* Watchlist Controls */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900/60 p-3 rounded-xl border border-white/5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
-                      key={t}
-                      onClick={() => setSelectedWatchlistTicker(t)}
-                      className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === t
+                      onClick={() => setSelectedWatchlistTicker(null)}
+                      className={`px-2.5 py-1 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === null
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                          : "bg-slate-900/60 text-slate-500 hover:text-slate-300 border border-white/5"
+                          : "bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5"
                         }`}
                     >
-                      ${t}
+                      ALL
                     </button>
-                  ))}
+                    {watchlistTickers.map((t) => (
+                      <div key={t.ticker} className="group relative flex items-center">
+                        <button
+                          onClick={() => setSelectedWatchlistTicker(t.ticker)}
+                          className={`px-2.5 py-1 pr-6 text-[11px] rounded-md font-mono font-medium transition cursor-pointer ${selectedWatchlistTicker === t.ticker
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                              : "bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-white/5"
+                            }`}
+                        >
+                          ${t.ticker}
+                        </button>
+                        <button
+                          onClick={() => handleRemoveWatchlist(t.ticker)}
+                          className="absolute right-1 w-4 h-4 flex items-center justify-center text-[10px] text-slate-500 hover:text-rose-400 hover:bg-rose-500/20 rounded-full transition opacity-0 group-hover:opacity-100"
+                          title="Remove from watchlist"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <form onSubmit={handleAddWatchlist} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Add ticker (e.g. TSLA)"
+                      value={newWatchlistTicker}
+                      onChange={(e) => setNewWatchlistTicker(e.target.value.toUpperCase())}
+                      className="bg-slate-950 border border-white/10 rounded px-2.5 py-1 text-[11px] font-mono text-slate-200 w-32 focus:outline-none focus:border-emerald-500/50"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newWatchlistTicker.trim()}
+                      className="px-2.5 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded text-[11px] font-semibold hover:bg-emerald-500/30 transition disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      Add
+                    </button>
+                  </form>
                 </div>
 
                 {watchlistSignals.length === 0 ? (
@@ -1226,6 +1385,11 @@ export default function Dashboard() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* ════════════ ASK AI (Chat) ════════════ */}
+            {activeTab === "ask" && (
+              <ChatWindow />
             )}
           </>
         )}
