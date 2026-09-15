@@ -15,7 +15,7 @@ export async function GET() {
     // Fetch the latest snapshot for each indicator from macro_snapshots
     const { data: snapshots, error: snapErr } = await supabaseAdmin
       .from("macro_snapshots")
-      .select("indicator, name, value, prev_value, change_pct, unit, category, period, updated_at")
+      .select("*")
       .order("updated_at", { ascending: false });
 
     if (snapErr) {
@@ -42,7 +42,7 @@ export async function GET() {
           tickerMap.set(ticker, {
             ticker,
             name: (meta.instrument_name as string) || ticker,
-            value: (meta.value as number) || (meta.price as number) || 0,
+            value: (meta.value as number) || (meta.price as number) || (meta.price_usd as number) || 0,
             changePct: (meta.change_pct as number) || 0,
             unit: (meta.unit as string) || "USD",
             category: evt.category,
@@ -68,14 +68,17 @@ export async function GET() {
     }
 
     const tickers = Array.from(latestMap.values())
-      .map((snap) => ({
-        ticker: snap.indicator,
-        name: snap.name,
-        value: snap.value,
-        changePct: snap.change_pct ?? 0,
-        unit: snap.unit ?? "",
-        category: snap.category,
-      }))
+      .map((snap) => {
+        const s = snap as Record<string, unknown>;
+        return {
+          ticker: s.indicator as string,
+          name: (s.name as string) || (s.indicator as string),
+          value: (s.value as number) ?? 0,
+          changePct: (s.change_pct as number) ?? 0,
+          unit: (s.unit as string) ?? "",
+          category: (s.category as string) ?? "",
+        };
+      })
       .sort((a, b) => {
         const ia = TICKER_PRIORITY.indexOf(a.ticker);
         const ib = TICKER_PRIORITY.indexOf(b.ticker);

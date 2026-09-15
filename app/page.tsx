@@ -215,6 +215,10 @@ export default function Dashboard() {
   const [watchlistTickers, setWatchlistTickers] = useState<{ ticker: string; name: string }[]>([]);
   const [newWatchlistTicker, setNewWatchlistTicker] = useState("");
 
+  // Phase 1: Fear & Greed + Sector Heatmap
+  const [fearGreed, setFearGreed] = useState<{ score: number; label: string; sentiment_component: number; bullish_ratio: number } | null>(null);
+  const [sectorSentiment, setSectorSentiment] = useState<{ sector: string; avg_sentiment: number; event_count: number; bullish: number; bearish: number; neutral: number; bullish_pct: number }[]>([]);
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
@@ -280,6 +284,18 @@ export default function Dashboard() {
         }
       } catch (wlErr) {
         console.error("Failed to load watchlist", wlErr);
+      }
+
+      // Fetch Fear & Greed + sector sentiment for heatmap
+      try {
+        const analyticsRes = await fetch("/api/analytics");
+        const analyticsData = await analyticsRes.json();
+        if (analyticsData.ok) {
+          if (analyticsData.fear_greed) setFearGreed(analyticsData.fear_greed);
+          if (analyticsData.sector_sentiment) setSectorSentiment(analyticsData.sector_sentiment);
+        }
+      } catch (aErr) {
+        console.error("Failed to load analytics", aErr);
       }
 
       setLastUpdated(new Date());
@@ -684,15 +700,63 @@ export default function Dashboard() {
           <div className="flex items-center justify-between w-full md:w-auto gap-3">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-mono font-bold text-slate-950 text-sm">
-                NB
+                NV
               </div>
               <div>
                 <h1 className="text-sm font-bold tracking-tight text-white">Nexovue</h1>
-                <p className="text-[10px] text-slate-500">Finance Intelligence Engine</p>
+                <p className="text-[10px] text-slate-500">AI Finance Intelligence Engine</p>
               </div>
             </div>
           </div>
 
+          {/* ═══ FEAR & GREED GAUGE (inline) ═══ */}
+          {fearGreed && (
+            <div className="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-white/8 animate-slide-in">
+              {/* Mini SVG arc gauge */}
+              <div className="relative w-11 h-11 flex-shrink-0">
+                <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
+                  {/* Background arc */}
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3"
+                    strokeDasharray="88" strokeDashoffset="0" strokeLinecap="round" />
+                  {/* Filled arc */}
+                  <circle cx="18" cy="18" r="14" fill="none"
+                    stroke={
+                      fearGreed.score <= 20 ? "#ef4444" :
+                      fearGreed.score <= 40 ? "#f97316" :
+                      fearGreed.score <= 60 ? "#eab308" :
+                      fearGreed.score <= 80 ? "#84cc16" : "#22c55e"
+                    }
+                    strokeWidth="3"
+                    strokeDasharray="88"
+                    strokeDashoffset={88 - (88 * fearGreed.score / 100)}
+                    strokeLinecap="round"
+                    className="gauge-glow"
+                    style={{
+                      "--gauge-color": fearGreed.score <= 20 ? "rgba(239,68,68,0.5)" :
+                        fearGreed.score <= 40 ? "rgba(249,115,22,0.5)" :
+                        fearGreed.score <= 60 ? "rgba(234,179,8,0.5)" :
+                        fearGreed.score <= 80 ? "rgba(132,204,22,0.5)" : "rgba(34,197,94,0.5)",
+                      animation: "gauge-fill 1.5s cubic-bezier(0.4, 0, 0.2, 1) forwards",
+                    } as React.CSSProperties}
+                  />
+                </svg>
+                <span className="absolute inset-0 flex items-center justify-center text-[11px] font-mono font-bold text-white">
+                  {fearGreed.score}
+                </span>
+              </div>
+              <div className="hidden sm:block">
+                <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Fear & Greed</div>
+                <div className={`text-xs font-bold ${
+                  fearGreed.score <= 20 ? "text-red-400" :
+                  fearGreed.score <= 40 ? "text-orange-400" :
+                  fearGreed.score <= 60 ? "text-yellow-400" :
+                  fearGreed.score <= 80 ? "text-lime-400" : "text-green-400"
+                }`}>
+                  {fearGreed.label}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center gap-3">
             <Link
@@ -799,28 +863,109 @@ export default function Dashboard() {
                   </span>
                 </div>
 
-                {/* ═══ MARKET OVERVIEW STRIP ═══ */}
+                {/* ═══ SCROLLING MARKET MARQUEE ═══ */}
                 {marketTickers.length > 0 && (
-                  <div className="overflow-x-auto scrollbar-hide -mx-1">
-                    <div className="flex items-center gap-2 px-1 py-1 min-w-max">
-                      {marketTickers.map((t) => {
+                  <div className="marquee-container rounded-lg bg-slate-900/40 border border-white/5 py-1.5">
+                    <div className="marquee-track gap-1">
+                      {/* Duplicate tickers for infinite scroll effect */}
+                      {[...marketTickers, ...marketTickers].map((t, idx) => {
                         const isUp = t.changePct >= 0;
                         const changeColor = t.changePct === 0 ? "text-slate-500" : isUp ? "text-emerald-400" : "text-rose-400";
-                        const bgColor = t.changePct === 0 ? "bg-slate-900/60 border-white/5" : isUp ? "bg-emerald-950/30 border-emerald-500/15" : "bg-rose-950/30 border-rose-500/15";
                         const valueStr = t.unit === "%" ? `${t.value.toFixed(2)}%` : t.value >= 1000 ? t.value.toLocaleString("en-US", { maximumFractionDigits: 0 }) : t.value.toFixed(2);
 
                         return (
                           <div
-                            key={t.ticker}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border ${bgColor} min-w-fit`}
+                            key={`${t.ticker}-${idx}`}
+                            className="flex items-center gap-1.5 px-3 py-0.5 whitespace-nowrap"
                           >
-                            <span className="text-[9px] font-mono font-bold text-slate-300 uppercase">{t.ticker}</span>
+                            <span className="text-[9px] font-mono font-bold text-slate-400 uppercase">{t.ticker}</span>
                             <span className="text-[11px] font-mono font-bold text-white">{valueStr}</span>
                             {t.changePct !== 0 && (
                               <span className={`text-[9px] font-mono font-bold ${changeColor}`}>
                                 {isUp ? "▲" : "▼"} {isUp ? "+" : ""}{t.changePct.toFixed(2)}%
                               </span>
                             )}
+                            <span className="text-slate-700 text-[8px] mx-1">│</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* ═══ SECTOR HEATMAP ═══ */}
+                {sectorSentiment.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono uppercase font-bold text-violet-400 tracking-wider">
+                        🌡️ Sector Sentiment Heatmap
+                      </span>
+                      <div className="flex-1 h-px bg-violet-500/20" />
+                      <div className="flex items-center gap-1.5 text-[8px] font-mono text-slate-500">
+                        <span className="w-2 h-2 rounded-sm bg-rose-500/60" /> Bearish
+                        <span className="w-2 h-2 rounded-sm bg-slate-600/60 ml-1" /> Neutral
+                        <span className="w-2 h-2 rounded-sm bg-emerald-500/60 ml-1" /> Bullish
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-2">
+                      {sectorSentiment.slice(0, 14).map((s) => {
+                        // Color based on avg_sentiment: -1 (red) → 0 (slate) → 1 (green)
+                        const sent = s.avg_sentiment;
+                        const bgColor = sent > 0.15 ? `rgba(16,185,129,${Math.min(0.35, sent * 0.4)})` :
+                          sent < -0.15 ? `rgba(244,63,94,${Math.min(0.35, Math.abs(sent) * 0.4)})` :
+                          "rgba(100,116,139,0.12)";
+                        const borderColor = sent > 0.15 ? "border-emerald-500/25" :
+                          sent < -0.15 ? "border-rose-500/25" : "border-white/8";
+                        const textColor = sent > 0.15 ? "text-emerald-400" :
+                          sent < -0.15 ? "text-rose-400" : "text-slate-400";
+                        const sectorInfo = getSectorStyle(s.sector);
+
+                        return (
+                          <div
+                            key={s.sector}
+                            className={`heatmap-cell relative rounded-xl p-3 border ${borderColor} cursor-default group`}
+                            style={{
+                              background: bgColor,
+                              "--cell-glow": sent > 0.15 ? "rgba(16,185,129,0.3)" :
+                                sent < -0.15 ? "rgba(244,63,94,0.3)" : "rgba(100,116,139,0.15)",
+                            } as React.CSSProperties}
+                          >
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <span className="text-sm">{sectorInfo.emoji}</span>
+                              <span className="text-[10px] font-semibold text-slate-200 capitalize truncate">
+                                {s.sector.replace(/_/g, " ")}
+                              </span>
+                            </div>
+                            <div className={`text-lg font-bold font-mono ${textColor}`}>
+                              {sent > 0 ? "+" : ""}{sent.toFixed(2)}
+                            </div>
+                            <div className="text-[9px] text-slate-500 font-mono mt-0.5">
+                              {s.event_count} events
+                            </div>
+
+                            {/* Tooltip on hover */}
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-20 w-40">
+                              <div className="bg-slate-900 border border-white/10 rounded-lg p-2.5 shadow-xl text-[10px] space-y-1">
+                                <div className="font-bold text-white capitalize">{s.sector.replace(/_/g, " ")}</div>
+                                <div className="flex justify-between">
+                                  <span className="text-emerald-400">▲ Bullish</span>
+                                  <span className="text-white font-mono">{s.bullish} ({s.bullish_pct}%)</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-slate-400">— Neutral</span>
+                                  <span className="text-white font-mono">{s.neutral}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-rose-400">▼ Bearish</span>
+                                  <span className="text-white font-mono">{s.bearish}</span>
+                                </div>
+                                <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden flex mt-1">
+                                  <div className="bg-emerald-400" style={{ width: `${(s.bullish / s.event_count) * 100}%` }} />
+                                  <div className="bg-slate-600" style={{ width: `${(s.neutral / s.event_count) * 100}%` }} />
+                                  <div className="bg-rose-400" style={{ width: `${(s.bearish / s.event_count) * 100}%` }} />
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         );
                       })}

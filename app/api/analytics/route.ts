@@ -38,6 +38,44 @@ export async function GET() {
       bullish_pct: parseFloat(((agg.bullish / agg.count) * 100).toFixed(1)),
     })).sort((a, b) => b.event_count - a.event_count);
 
+    // ── 1b. Fear & Greed Index (composite) ──────────────────────────────
+    // Weighted composite: sentiment across sectors → 0-100 scale
+    // 0 = Extreme Fear, 50 = Neutral, 100 = Extreme Greed
+    let totalWeightedSentiment = 0;
+    let totalWeight = 0;
+    const sectorWeights: Record<string, number> = {
+      crypto: 3, equities: 3, equities_india: 2,
+      gold: 1.5, silver: 1, precious_metals: 1,
+      macro: 2, forex: 1.5, global_indices: 2,
+      crude_oil: 1, natural_gas: 0.5, india_macro: 1.5,
+    };
+    for (const s of sectorSentimentSummary) {
+      const w = sectorWeights[s.sector] ?? 1;
+      totalWeightedSentiment += s.avg_sentiment * w;
+      totalWeight += w;
+    }
+    // Raw weighted sentiment is in [-1, 1] → map to [0, 100]
+    const rawSentiment = totalWeight > 0 ? totalWeightedSentiment / totalWeight : 0;
+    // Clamp to [-1, 1] then scale
+    const clampedSentiment = Math.max(-1, Math.min(1, rawSentiment));
+
+    // Factor 2: Bullish ratio across all events
+    const totalBullish = sectorSentimentSummary.reduce((a, s) => a + s.bullish, 0);
+    const totalBearish = sectorSentimentSummary.reduce((a, s) => a + s.bearish, 0);
+    const totalSentimentEvents = totalBullish + totalBearish || 1;
+    const bullishRatio = totalBullish / totalSentimentEvents; // 0 to 1
+
+    // Composite: 60% weighted sentiment + 40% bullish ratio
+    const compositeRaw = 0.6 * ((clampedSentiment + 1) / 2) + 0.4 * bullishRatio;
+    const fearGreedScore = Math.round(Math.max(0, Math.min(100, compositeRaw * 100)));
+
+    let fearGreedLabel: string;
+    if (fearGreedScore <= 20) fearGreedLabel = "Extreme Fear";
+    else if (fearGreedScore <= 40) fearGreedLabel = "Fear";
+    else if (fearGreedScore <= 60) fearGreedLabel = "Neutral";
+    else if (fearGreedScore <= 80) fearGreedLabel = "Greed";
+    else fearGreedLabel = "Extreme Greed";
+
     // ── 2. Signal win rate by confidence bracket ────────────────────────
     const { data: outcomes } = await supabaseAdmin
       .from("outcomes")
@@ -188,6 +226,12 @@ export async function GET() {
         total_enriched: totalEnriched ?? 0,
         total_connections: totalConnections ?? 0,
         high_confidence_signals: highConfSignals ?? 0,
+      },
+      fear_greed: {
+        score: fearGreedScore,
+        label: fearGreedLabel,
+        sentiment_component: parseFloat(((clampedSentiment + 1) / 2 * 100).toFixed(1)),
+        bullish_ratio: parseFloat((bullishRatio * 100).toFixed(1)),
       },
       sector_sentiment: sectorSentimentSummary,
       win_rate_by_bracket: winRateByBracket,

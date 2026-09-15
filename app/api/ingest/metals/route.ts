@@ -86,27 +86,15 @@ const METALS_RSS_FEEDS = [
 ];
 
 // ---------------------------------------------------------------------------
-// FRED API: Macro Data
+// Forex Currencies — real-time rates derived from Gold API exchange rates
 // ---------------------------------------------------------------------------
-const FRED_API_BASE = "https://api.stlouisfed.org/fred";
-const MACRO_SERIES = [
-  {
-    id: "DTWEXBGS",
-    name: "US Dollar Index (Broad)",
-    category: "macro",
-    ticker: "DXY",
-  },
-  {
-    id: "DGS10",
-    name: "US 10-Year Treasury Yield",
-    category: "macro",
-    ticker: "US10Y",
-  },
-];
+const FOREX_CURRENCIES = ["EUR", "GBP", "JPY"] as const;
 
-function getFredApiKey(): string | null {
-  return process.env.FRED_API_KEY || null;
-}
+const FOREX_PAIRS: { currency: string; ticker: string; name: string; unit: string; invert: boolean }[] = [
+  { currency: "EUR", ticker: "EURUSD", name: "EUR/USD Exchange Rate", unit: "USD", invert: true },
+  { currency: "GBP", ticker: "GBPUSD", name: "GBP/USD Exchange Rate", unit: "USD", invert: true },
+  { currency: "JPY", ticker: "USDJPY", name: "USD/JPY Exchange Rate", unit: "JPY", invert: false },
+];
 
 // ---------------------------------------------------------------------------
 // Gold API: Fetch Prices
@@ -147,9 +135,11 @@ async function fetchMetalPrice(
 async function fetchAllMetalPrices(): Promise<{
   usdPrices: Map<string, GoldAPIResponse>;
   inrPrices: Map<string, GoldAPIResponse>;
+  forexPrices: Map<string, GoldAPIResponse>;
 }> {
   const usdPrices = new Map<string, GoldAPIResponse>();
   const inrPrices = new Map<string, GoldAPIResponse>();
+  const forexPrices = new Map<string, GoldAPIResponse>();
 
   // Fetch USD prices for all metals
   const usdPromises = TRACKED_METALS.map(async (symbol) => {
@@ -171,9 +161,19 @@ async function fetchAllMetalPrices(): Promise<{
     }
   });
 
-  await Promise.all([...usdPromises, ...inrPromises]);
+  // Fetch XAU in forex currencies to derive real-time exchange rates
+  const forexPromises = FOREX_CURRENCIES.map(async (currency) => {
+    try {
+      const data = await fetchMetalPrice("XAU", currency);
+      forexPrices.set(currency, data);
+    } catch (err) {
+      console.warn(`Failed to fetch XAU/${currency} for forex:`, err instanceof Error ? err.message : String(err));
+    }
+  });
 
-  return { usdPrices, inrPrices };
+  await Promise.all([...usdPromises, ...inrPromises, ...forexPromises]);
+
+  return { usdPrices, inrPrices, forexPrices };
 }
 
 // ---------------------------------------------------------------------------
@@ -311,9 +311,10 @@ function detectMetalEvents(
     }
 
     // ── Always emit a fresh price snapshot ──
-    // Use hourly key so the dashboard always has a recent gold/silver price
-    // (previously only emitted on first run, causing stale 3-day-old data)
-    const hourKey = now.slice(0, 13); // "2026-09-10T19"
+    // Use 5-minute window key so each VPS runner cycle produces a fresh event
+    const _d = new Date(now);
+    const _m5 = Math.floor(_d.getMinutes() / 5) * 5;
+    const cycleKey = now.slice(0, 14) + String(_m5).padStart(2, "0");
     const inrStr = inr ? ` | ₹${Math.round(inr.price).toLocaleString()}/${unit}` : "";
     const changeStr = changePct !== 0
       ? ` (${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%)`
@@ -325,7 +326,7 @@ function detectMetalEvents(
       headline: `🥇 ${metalName} Baseline: $${usd.price.toFixed(2)}/${unit}${inrStr}`,
       body: `${metalName} spot price captured${changeStr}. ${gsRatio ? `Gold/Silver Ratio: ${gsRatio.toFixed(1)}` : ""}`,
       url: null,
-      external_id: `gold_api:baseline:${symbol}:${hourKey}`,
+      external_id: `gold_api:baseline:${symbol}:${cycleKey}`,
       meta: { ...baseMeta, event_type: "baseline" },
       published_at: now,
     });
@@ -543,58 +544,151 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
 }
 
 // ---------------------------------------------------------------------------
-// FRED Macro Data Fetching
+// Real-time Forex from Gold API Exchange Rates
 // ---------------------------------------------------------------------------
 
-async function fetchMacroData(): Promise<RawEvent[]> {
-  const apiKey = getFredApiKey();
-  if (!apiKey) {
-    console.warn("No FRED_API_KEY provided. Skipping macro data.");
-    return [];
-  }
-
+function generateForexEvents(
+  forexPrices: Map<string, GoldAPIResponse>,
+  inrPrices: Map<string, GoldAPIResponse>,
+  prevForex: Map<string, number>
+): { events: RawEvent[]; snapshots: Record<string, unknown>[] } {
   const events: RawEvent[] = [];
+  const snapshots: Record<string, unknown>[] = [];
   const now = new Date().toISOString();
-  const dateKey = now.split("T")[0];
+  const d = new Date(now);
+  const m5 = Math.floor(d.getMinutes() / 5) * 5;
+  const cycleKey = now.slice(0, 14) + String(m5).padStart(2, "0");
+  const dateKey = now.slice(0, 10);
 
-  for (const series of MACRO_SERIES) {
-    try {
-      const url = `${FRED_API_BASE}/series/observations?series_id=${series.id}&api_key=${apiKey}&file_type=json&sort_order=desc&limit=1`;
-      const res = await fetch(url, { cache: "no-store" });
+  // Derive forex rates from Gold API exchange rates
+  for (const pair of FOREX_PAIRS) {
+    const data = forexPrices.get(pair.currency);
+    if (!data?.exchangeRate) continue;
 
-      if (!res.ok) {
-        console.warn(`FRED API error for ${series.id}: ${res.status}`);
-        continue;
-      }
+    // exchangeRate = USD-to-target. For EUR/GBP we invert to get target/USD
+    const rate = pair.invert
+      ? parseFloat((1 / data.exchangeRate).toFixed(6))
+      : parseFloat(data.exchangeRate.toFixed(4));
+    const prev = prevForex.get(pair.ticker);
+    const changePct = prev ? ((rate - prev) / Math.abs(prev)) * 100 : 0;
+    const displayRate = pair.ticker === "USDJPY" ? rate.toFixed(2) : rate.toFixed(4);
 
-      const data = await res.json();
-      const obs = data.observations?.[0];
-      if (!obs || obs.value === ".") continue; // "." means no data for that day
+    events.push({
+      source: "gold_api",
+      category: "forex",
+      headline: `💱 ${pair.name}: ${displayRate}`,
+      body: `${pair.name}: ${displayRate}${prev ? ` | Change: ${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : ""}`,
+      url: null,
+      external_id: `gold_api:forex:${pair.ticker}:${cycleKey}`,
+      meta: { event_type: "forex_baseline", ticker: pair.ticker, value: rate, change_pct: parseFloat(changePct.toFixed(4)) },
+      published_at: now,
+    });
 
-      const value = parseFloat(obs.value);
-
-      events.push({
-        source: "fred_api",
-        category: series.category,
-        headline: `📈 Macro Update: ${series.name} at ${value}`,
-        body: `Latest reading for ${series.name} is ${value} as of ${obs.date}.`,
-        url: null,
-        external_id: `fred:${series.id}:${obs.date}`,
-        meta: {
-          series_id: series.id,
-          ticker: series.ticker,
-          value,
-          date: obs.date,
-          event_type: "macro_baseline",
-        },
-        published_at: now,
-      });
-    } catch (err) {
-      console.warn(`Error fetching FRED data for ${series.id}:`, err);
-    }
+    snapshots.push({
+      indicator: pair.ticker,
+      name: pair.name,
+      value: rate,
+      prev_value: prev ?? null,
+      change_pct: parseFloat(changePct.toFixed(4)),
+      unit: pair.unit,
+      period: dateKey,
+      source: "gold_api",
+      category: "forex",
+      updated_at: now,
+    });
   }
 
-  return events;
+  // USD/INR from the XAU/INR fetch
+  const inrData = inrPrices.get("XAU");
+  if (inrData?.exchangeRate) {
+    const rate = parseFloat(inrData.exchangeRate.toFixed(4));
+    const prev = prevForex.get("USDINR");
+    const changePct = prev ? ((rate - prev) / Math.abs(prev)) * 100 : 0;
+
+    events.push({
+      source: "gold_api",
+      category: "forex",
+      headline: `💱 USD/INR: ₹${rate.toFixed(2)}`,
+      body: `USD/INR: ₹${rate.toFixed(2)}${prev ? ` | Change: ${changePct >= 0 ? "+" : ""}${changePct.toFixed(2)}%` : ""}`,
+      url: null,
+      external_id: `gold_api:forex:USDINR:${cycleKey}`,
+      meta: { event_type: "forex_baseline", ticker: "USDINR", value: rate, change_pct: parseFloat(changePct.toFixed(4)) },
+      published_at: now,
+    });
+
+    snapshots.push({
+      indicator: "USDINR",
+      name: "USD/INR Exchange Rate",
+      value: rate,
+      prev_value: prev ?? null,
+      change_pct: parseFloat(changePct.toFixed(4)),
+      unit: "INR",
+      period: dateKey,
+      source: "gold_api",
+      category: "forex",
+      updated_at: now,
+    });
+  }
+
+  return { events, snapshots };
+}
+
+function generateMetalMacroSnapshots(
+  usdPrices: Map<string, GoldAPIResponse>,
+  prevValues: Map<string, number>
+): Record<string, unknown>[] {
+  const snapshots: Record<string, unknown>[] = [];
+  const now = new Date().toISOString();
+  const dateKey = now.slice(0, 10);
+
+  const goldUsd = usdPrices.get("XAU");
+  const silverUsd = usdPrices.get("XAG");
+
+  if (goldUsd) {
+    const prev = prevValues.get("GOLD");
+    const changePct = prev ? ((goldUsd.price - prev) / Math.abs(prev)) * 100 : 0;
+    snapshots.push({
+      indicator: "GOLD",
+      name: "Gold Spot (XAU/USD)",
+      value: goldUsd.price,
+      prev_value: prev ?? null,
+      change_pct: parseFloat(changePct.toFixed(4)),
+      unit: "USD/oz",
+      period: dateKey,
+      source: "gold_api",
+      category: "gold",
+      updated_at: now,
+    });
+  }
+
+  if (silverUsd) {
+    const prev = prevValues.get("SILVER");
+    const changePct = prev ? ((silverUsd.price - prev) / Math.abs(prev)) * 100 : 0;
+    snapshots.push({
+      indicator: "SILVER",
+      name: "Silver Spot (XAG/USD)",
+      value: silverUsd.price,
+      prev_value: prev ?? null,
+      change_pct: parseFloat(changePct.toFixed(4)),
+      unit: "USD/oz",
+      period: dateKey,
+      source: "gold_api",
+      category: "silver",
+      updated_at: now,
+    });
+  }
+
+  return snapshots;
+}
+
+async function upsertMacroSnapshots(snapshots: Record<string, unknown>[]): Promise<void> {
+  if (snapshots.length === 0) return;
+  const { error } = await supabaseAdmin
+    .from("macro_snapshots")
+    .upsert(snapshots, { onConflict: "indicator,period" });
+  if (error) {
+    console.error("[metals] Failed to upsert macro_snapshots:", error.message);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -646,14 +740,16 @@ export async function GET(request: NextRequest) {
   const results: Record<string, unknown> = {};
   const errors: string[] = [];
 
-  // ── 1. Fetch Metal Prices from gold-api.com ──
+  // ── 1. Fetch Metal Prices + Forex from gold-api.com ──
   let usdPrices = new Map<string, GoldAPIResponse>();
   let inrPrices = new Map<string, GoldAPIResponse>();
+  let forexPrices = new Map<string, GoldAPIResponse>();
 
   try {
     const prices = await fetchAllMetalPrices();
     usdPrices = prices.usdPrices;
     inrPrices = prices.inrPrices;
+    forexPrices = prices.forexPrices;
 
     const prevSnapshots = await loadPreviousSnapshots();
     const metalEvents = detectMetalEvents(usdPrices, inrPrices, prevSnapshots);
@@ -701,20 +797,47 @@ export async function GET(request: NextRequest) {
     results.metals_news = { error: message };
   }
 
-  // ── 3. Fetch Macro Data from FRED ──
+  // ── 3. Real-time Forex + Metal Ticker Snapshots ──
   try {
-    const macroEvents = await fetchMacroData();
-    if (macroEvents.length > 0) {
-      const macroResult = await upsertEvents(macroEvents);
-      results.macro_data = {
-        series_fetched: macroEvents.length,
-        ...macroResult,
-      };
+    // Load previous values for change % calculation
+    const forexTickers = FOREX_PAIRS.map(p => p.ticker).concat(["USDINR", "GOLD", "SILVER"]);
+    const { data: prevForexSnaps } = await supabaseAdmin
+      .from("macro_snapshots")
+      .select("indicator, value")
+      .in("indicator", forexTickers)
+      .order("updated_at", { ascending: false });
+
+    const prevForexMap = new Map<string, number>();
+    if (prevForexSnaps) {
+      for (const snap of prevForexSnaps) {
+        if (!prevForexMap.has(snap.indicator)) {
+          prevForexMap.set(snap.indicator, snap.value);
+        }
+      }
     }
+
+    const { events: forexEvents, snapshots: forexSnapshots } = generateForexEvents(
+      forexPrices, inrPrices, prevForexMap
+    );
+    const metalSnapshots = generateMetalMacroSnapshots(usdPrices, prevForexMap);
+
+    const allSnapshots = [...forexSnapshots, ...metalSnapshots];
+    if (allSnapshots.length > 0) {
+      await upsertMacroSnapshots(allSnapshots);
+    }
+    if (forexEvents.length > 0) {
+      await upsertEvents(forexEvents);
+    }
+
+    results.forex_tickers = {
+      forex_pairs: forexSnapshots.length,
+      metal_tickers: metalSnapshots.length,
+      forex_events: forexEvents.length,
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    errors.push(`macro_data: ${message}`);
-    results.macro_data = { error: message };
+    errors.push(`forex_tickers: ${message}`);
+    results.forex_tickers = { error: message };
   }
 
   const elapsed = Date.now() - startTime;

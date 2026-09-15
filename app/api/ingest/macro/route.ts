@@ -37,11 +37,7 @@ const MACRO_SERIES = [
   { id: "SP500", name: "S&P 500 Index", category: "global_indices", ticker: "SPX", unit: "index" },
   { id: "NASDAQCOM", name: "NASDAQ Composite", category: "global_indices", ticker: "NASDAQ", unit: "index" },
   { id: "DJIA", name: "Dow Jones Industrial Average", category: "global_indices", ticker: "DJIA", unit: "index" },
-  // Forex from FRED
-  { id: "DEXUSEU", name: "EUR/USD Exchange Rate", category: "forex", ticker: "EURUSD", unit: "USD" },
-  { id: "DEXJPUS", name: "USD/JPY Exchange Rate", category: "forex", ticker: "USDJPY", unit: "JPY" },
-  { id: "DEXUSUK", name: "GBP/USD Exchange Rate", category: "forex", ticker: "GBPUSD", unit: "USD" },
-  { id: "DEXINUS", name: "USD/INR Exchange Rate", category: "forex", ticker: "USDINR", unit: "INR" },
+  // Forex rates are now sourced real-time from Gold API (in metals route)
 ];
 
 // ---------------------------------------------------------------------------
