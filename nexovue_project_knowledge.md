@@ -32,7 +32,7 @@ This document serves as the core reference for the **Nexovue** project. If you a
    - The query is embedded and searched against the `enriched_events` vector database (RAG). The LLM synthesizes an answer citing specific data points.
 
 5. **Dynamic Watchlist (`/api/watchlist`)**:
-   - Users can track specific tickers. The dashboard automatically filters the global signal feed to only show alerts affecting the user's watchlist.
+   - Users can track specific tickers. The dashboard automatically filters the global signal feed to only show alerts affecting the user's watchlis.
 
 6. **Analytics Dashboard (`app/analytics/page.tsx`)**:
    - Tracks system intelligence metrics: AI signal win rates, 30-day sector sentiment gauges, and cross-sector correlation frequency.
