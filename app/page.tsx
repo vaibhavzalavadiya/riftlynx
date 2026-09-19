@@ -523,6 +523,15 @@ export default function Dashboard() {
     if (f.includes("upstox") || f.includes("equit")) {
       return { bg: "bg-violet-500/15", text: "text-violet-400", border: "border-violet-500/30", label: "UPSTOX" };
     }
+    if (f.includes("goodreturns")) {
+      return { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30", label: "GOODRETURNS" };
+    }
+    if (f.includes("investing.com")) {
+      return { bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30", label: "INVESTING.COM" };
+    }
+    if (f.includes("seekingalpha")) {
+      return { bg: "bg-sky-500/15", text: "text-sky-400", border: "border-sky-500/30", label: "SEEKING ALPHA" };
+    }
     return { bg: "bg-blue-500/15", text: "text-blue-400", border: "border-blue-500/30", label: feedName?.toUpperCase() || "NEWS" };
   }
 

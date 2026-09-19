@@ -83,6 +83,27 @@ const METALS_RSS_FEEDS = [
     name: "CNBC Economy",
     defaultCategory: "precious_metals",
   },
+  // ── High-frequency feeds added to keep gold news fresh ──
+  {
+    url: "https://www.goodreturns.in/rss/feeds/gold-fb.xml",
+    name: "GoodReturns Gold India",
+    defaultCategory: "gold",
+  },
+  {
+    url: "https://www.goodreturns.in/rss/feeds/silver-fb.xml",
+    name: "GoodReturns Silver India",
+    defaultCategory: "silver",
+  },
+  {
+    url: "https://www.investing.com/rss/news_14.rss",
+    name: "Investing.com Economy",
+    defaultCategory: "precious_metals",
+  },
+  {
+    url: "https://seekingalpha.com/market_currents.xml",
+    name: "SeekingAlpha Market Wire",
+    defaultCategory: "precious_metals",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -504,6 +525,15 @@ function parseMetalsRSS(xml: string, feedName: string, defaultCat: string): RawE
 async function fetchMetalsNews(): Promise<RawEvent[]> {
   const allEvents: RawEvent[] = [];
 
+  // General-purpose feeds need keyword filtering to keep only gold/commodity relevant articles
+  const GENERAL_FEED_NAMES = ["Investing.com Economy", "SeekingAlpha Market Wire"];
+  const COMMODITY_KEYWORDS = [
+    "gold", "silver", "precious metal", "bullion", "commodity", "commodities",
+    "mining", "xau", "xag", "platinum", "palladium", "copper",
+    "oil", "crude", "treasury", "fed", "interest rate", "inflation",
+    "central bank", "reserve", "safe haven", "hedge", "metals",
+  ];
+
   for (const feed of METALS_RSS_FEEDS) {
     try {
       const controller = new AbortController();
@@ -527,8 +557,17 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
 
       const xml = await res.text();
       console.log(`[Metals RSS] ${feed.name}: fetched ${xml.length} bytes, has <item>: ${xml.includes("<item")}`);
-      const items = parseMetalsRSS(xml, feed.name, feed.defaultCategory);
+      let items = parseMetalsRSS(xml, feed.name, feed.defaultCategory);
       console.log(`[Metals RSS] ${feed.name}: parsed ${items.length} items`);
+
+      // For general feeds, filter to only commodity-relevant articles
+      if (GENERAL_FEED_NAMES.includes(feed.name)) {
+        items = items.filter((item) => {
+          const text = `${item.headline} ${item.body || ""}`.toLowerCase();
+          return COMMODITY_KEYWORDS.some((kw) => text.includes(kw));
+        });
+        console.log(`[Metals RSS] ${feed.name}: ${items.length} items after keyword filter`);
+      }
 
       // Take up to 10 articles per outlet
       allEvents.push(...items.slice(0, 10));
