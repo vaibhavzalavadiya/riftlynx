@@ -19,11 +19,11 @@ function log(msg) {
   console.log(`[${time}] ${msg}`);
 }
 
-function fetchEndpoint(path) {
+function fetchEndpoint(path, method = "GET") {
   return new Promise((resolve, reject) => {
     const url = new URL(path, BASE_URL);
     const options = {
-      method: "GET",
+      method: method,
       headers: {
         Authorization: `Bearer ${CRON_SECRET}`,
         "User-Agent": "Nexovue-Daemon/1.0",
@@ -226,6 +226,38 @@ async function runConnect() {
   }
 }
 
+async function runDailyBrief() {
+  log("🌅 [Cycle 4] Generating Morning Market Brief...");
+
+  try {
+    const briefRes = await fetchEndpoint("/api/daily-brief", "POST");
+    const bData = briefRes.data;
+    if (bData && bData.brief) {
+      log(`   ✅ Daily Brief Generated Successfully`);
+    } else {
+      log(`   Daily Brief: ${bData?.message || JSON.stringify(bData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Daily Brief Error: ${err.message}`);
+  }
+}
+
+async function runInsights() {
+  log("💡 [Cycle 5] Generating Proactive AI Insights...");
+
+  try {
+    const insightsRes = await fetchEndpoint("/api/insights", "POST");
+    const iData = insightsRes.data;
+    if (iData && iData.insight) {
+      log(`   ✅ New Insight: ${iData.insight}`);
+    } else {
+      log(`   Insights: ${iData?.message || JSON.stringify(iData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Insights Error: ${err.message}`);
+  }
+}
+
 async function main() {
   log("🚀 Nexovue Autonomous 24/7 Engine Started");
   log(`   Target Server: ${BASE_URL}`);
@@ -240,6 +272,8 @@ async function main() {
   await runIngest();
   await runEnrichment();
   await runConnect();
+  await runDailyBrief();
+  await runInsights();
 
   // Schedule recurring loops
   setInterval(async () => {
@@ -254,6 +288,8 @@ async function main() {
   setInterval(async () => {
     try {
       await runConnect();
+      await runDailyBrief();
+      await runInsights();
     } catch (e) {
       log("Error in Connect loop: " + e.message);
     }

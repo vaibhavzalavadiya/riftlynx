@@ -21,6 +21,7 @@ interface EnrichmentResult {
   tickers: string[];
   sector: string;
   sentiment_score: number;
+  impact_score: number;
   category: string;
   summary: string;
 }
@@ -67,6 +68,12 @@ const ENRICHMENT_SCHEMA = {
         description:
           "Sentiment from -1.0 (strongly bearish / negative for prices) to 1.0 (strongly bullish / positive for prices). Use 0 for neutral or purely informational.",
       },
+      impact_score: {
+        type: "integer",
+        description: "Rate how likely this event is to move prices on a 1-10 scale. 1 = minor/routine, 5 = noteworthy, 8+ = market-moving.",
+        minimum: 1,
+        maximum: 10,
+      },
       category: {
         type: "string",
         enum: [
@@ -97,7 +104,7 @@ const ENRICHMENT_SCHEMA = {
           "One concise line summarizing the event's market significance. Focus on what moved or could move and why. No filler words.",
       },
     },
-    required: ["tickers", "sector", "sentiment_score", "category", "summary"],
+    required: ["tickers", "sector", "sentiment_score", "impact_score", "category", "summary"],
     additionalProperties: false,
   },
 };
@@ -111,6 +118,7 @@ const SYSTEM_PROMPT = `You are a financial market analyst assistant. Your job is
 Rules:
 - Be precise with ticker symbols. Use standard abbreviations (WTI, BRENT, CL, NG, NIFTY, SENSEX, BTC, ETH, etc.)
 - Sentiment score: -1.0 = strongly bearish, 0 = neutral, 1.0 = strongly bullish. Relate sentiment to price impact.
+- Impact score: Rate how likely this event is to move prices on a 1-10 scale. 1 = minor/routine, 5 = noteworthy, 8+ = market-moving.
 - For price data (not news), base sentiment on whether the price moved significantly from recent levels.
 - Category should be the most specific applicable category.
 - Summary should be ONE line, max 150 characters, actionable. No generic filler.`;
@@ -255,6 +263,7 @@ export async function GET(request: NextRequest) {
             tickers: parsed.tickers,
             sector: parsed.sector,
             sentiment_score: sentiment,
+            impact_score: parsed.impact_score || 1, // Store impact score
             category: parsed.category,
             summary: parsed.summary,
             embedding,

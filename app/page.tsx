@@ -12,6 +12,7 @@ interface EnrichedData {
   tickers: string[];
   sector: string;
   sentiment_score: number;
+  impact_score?: number;
   category: string;
   summary: string;
   enriched_at: string;
@@ -48,6 +49,8 @@ interface SignalItem {
   mechanism: string;
   instruments_affected: string[];
   deep_writeup: string | null;
+  predicted_direction?: string | null;
+  predicted_timeframe?: string | null;
   created_at: string;
   event_a?: {
     headline: string;
@@ -214,10 +217,24 @@ export default function Dashboard() {
   const [marketTickers, setMarketTickers] = useState<MarketTicker[]>([]);
   const [watchlistTickers, setWatchlistTickers] = useState<{ ticker: string; name: string }[]>([]);
   const [newWatchlistTicker, setNewWatchlistTicker] = useState("");
+  const [highImpactOnly, setHighImpactOnly] = useState(false);
+  const [dailyBrief, setDailyBrief] = useState<{ brief_date: string; content: string; } | null>(null);
+  const [insights, setInsights] = useState<{ type: string; content: string; }[]>([]);
 
   // Phase 1: Fear & Greed + Sector Heatmap
   const [fearGreed, setFearGreed] = useState<{ score: number; label: string; sentiment_component: number; bullish_ratio: number } | null>(null);
-  const [sectorSentiment, setSectorSentiment] = useState<{ sector: string; avg_sentiment: number; event_count: number; bullish: number; bearish: number; neutral: number; bullish_pct: number }[]>([]);
+  const [sectorSentiment, setSectorSentiment] = useState<{ 
+    sector: string; 
+    avg_sentiment: number; 
+    event_count: number; 
+    bullish: number; 
+    bearish: number; 
+    neutral: number; 
+    bullish_pct: number;
+    momentum?: number;
+    trend?: string;
+    trendFlipped?: boolean;
+  }[]>([]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -296,6 +313,28 @@ export default function Dashboard() {
         }
       } catch (aErr) {
         console.error("Failed to load analytics", aErr);
+      }
+
+      // Fetch Morning Brief
+      try {
+        const briefRes = await fetch("/api/daily-brief");
+        const briefData = await briefRes.json();
+        if (briefData.brief) {
+          setDailyBrief(briefData.brief);
+        }
+      } catch (bErr) {
+        console.error("Failed to load daily brief", bErr);
+      }
+
+      // Fetch AI Insights
+      try {
+        const insightsRes = await fetch("/api/insights");
+        const insightsData = await insightsRes.json();
+        if (insightsData.insights) {
+          setInsights(insightsData.insights);
+        }
+      } catch (iErr) {
+        console.error("Failed to load insights", iErr);
       }
 
       setLastUpdated(new Date());
@@ -408,8 +447,20 @@ export default function Dashboard() {
     );
   });
 
-  const newsEvents = searchFiltered.filter(isNewsEvent);
-  const marketEvents = searchFiltered.filter((e) => !isNewsEvent(e));
+  const impactFiltered = searchFiltered.filter((e) => {
+    if (highImpactOnly) {
+      if (e.enriched_events && e.enriched_events.length > 0) {
+        const impact = e.enriched_events[0].impact_score || 1;
+        if (impact < 8) return false;
+      } else {
+        return false; // Not enriched or no impact score yet
+      }
+    }
+    return true;
+  });
+
+  const newsEvents = impactFiltered.filter(isNewsEvent);
+  const marketEvents = impactFiltered.filter((e) => !isNewsEvent(e));
 
   const highConfidenceSignals = signals.filter((s) => s.confidence >= 70);
 
@@ -543,6 +594,16 @@ export default function Dashboard() {
     const author = meta.author as string | undefined;
     const tags = (meta.tags as string[]) || [];
     const outlet = getOutletStyle(feedName);
+    let impactBadge = null;
+    if (enrichment && enrichment.impact_score) {
+      if (enrichment.impact_score >= 8) {
+        impactBadge = <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">🔴 HIGH IMPACT</span>;
+      } else if (enrichment.impact_score >= 5) {
+        impactBadge = <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">🟡 MEDIUM</span>;
+      } else {
+        impactBadge = <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-500/20 text-slate-400 border border-slate-500/30">⚪ LOW</span>;
+      }
+    }
 
     return (
       <article
@@ -565,6 +626,7 @@ export default function Dashboard() {
             <span className="text-[10px] text-slate-500 font-mono">
               • {timeAgo(evt.published_at)}
             </span>
+            {impactBadge}
           </div>
           {enrichment && sentimentBadge(enrichment.sentiment_score)}
         </div>
@@ -646,14 +708,24 @@ export default function Dashboard() {
     const icon = getEventTypeIcon(evt.meta);
     const sector = getSectorStyle(evt.category);
     const eventType = (evt.meta as Record<string, unknown>)?.event_type as string;
+    let impactBadge = null;
+    if (enrichment && enrichment.impact_score) {
+      if (enrichment.impact_score >= 8) {
+        impactBadge = <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">🔴 HIGH IMPACT</span>;
+      } else if (enrichment.impact_score >= 5) {
+        impactBadge = <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">🟡 MEDIUM</span>;
+      } else {
+        impactBadge = <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-500/20 text-slate-400 border border-slate-500/30">⚪ LOW</span>;
+      }
+    }
 
     return (
       <div
         key={evt.id}
         className="glass-panel glass-panel-hover rounded-lg p-3.5 border border-white/5 space-y-2"
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm">{icon}</span>
             <span
               className={`px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded border ${src.bg} ${src.text}`}
@@ -668,6 +740,7 @@ export default function Dashboard() {
                 {eventType.replace("_", " ")}
               </span>
             )}
+            {impactBadge}
           </div>
           <span className="text-[10px] text-slate-500">{timeAgo(evt.published_at)}</span>
         </div>
@@ -789,6 +862,29 @@ export default function Dashboard() {
         )}
       </header>
 
+      {/* ═══ PROACTIVE AI INSIGHTS BANNER ═══ */}
+      {insights.length > 0 && (
+        <div className="bg-gradient-to-r from-purple-900/40 via-indigo-900/30 to-slate-900 border-b border-purple-500/20 px-4 md:px-6 py-2">
+          <div className="max-w-[1400px] mx-auto flex flex-col gap-1.5">
+            {insights.map((insight, idx) => {
+              const icon = insight.type === 'warning' ? '⚠️' : insight.type === 'opportunity' ? '🎯' : '🔮';
+              const color = insight.type === 'warning' ? 'text-amber-400' : insight.type === 'opportunity' ? 'text-emerald-400' : 'text-purple-400';
+              return (
+                <div key={idx} className="flex items-start gap-2 animate-pulse-slow">
+                  <span className="mt-0.5">{icon}</span>
+                  <div>
+                    <span className={`text-[10px] font-mono font-bold uppercase tracking-wider ${color}`}>
+                      Nexovue {insight.type}:
+                    </span>
+                    <span className="text-xs text-slate-200 ml-2">{insight.content}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ═══ NAV + SEARCH ═══ */}
       <div className="border-b border-white/5 bg-[#0a0f1d] px-4 md:px-6 py-2">
         <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
@@ -867,10 +963,44 @@ export default function Dashboard() {
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] text-slate-600 font-mono hidden md:inline-block">
-                    {newsEvents.length} news · {marketEvents.length} alerts
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer hover:text-slate-200 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={highImpactOnly}
+                        onChange={(e) => setHighImpactOnly(e.target.checked)}
+                        className="rounded border-slate-700 bg-slate-800 text-rose-500 focus:ring-rose-500 focus:ring-offset-0"
+                      />
+                      <span>🔥 High Impact Only</span>
+                    </label>
+                    <span className="text-[10px] text-slate-600 font-mono hidden md:inline-block">
+                      {newsEvents.length} news · {marketEvents.length} alerts
+                    </span>
+                  </div>
                 </div>
+
+                {/* ═══ DAILY MARKET BRIEF ═══ */}
+                {dailyBrief && (
+                  <div className="rounded-xl bg-gradient-to-br from-indigo-950/40 to-slate-900 border border-indigo-500/20 p-4 shadow-lg shadow-indigo-900/10">
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="text-xl">🌅</span>
+                      <h2 className="text-sm font-bold text-indigo-300 font-mono tracking-wide uppercase">
+                        Morning Market Briefing
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 text-[10px] font-mono ml-auto">
+                        {dailyBrief.brief_date}
+                      </span>
+                    </div>
+                    <div className="prose prose-sm prose-invert prose-p:text-slate-300 prose-headings:text-indigo-200 prose-li:text-slate-300 prose-a:text-cyan-400 max-w-none text-xs leading-relaxed space-y-2" dangerouslySetInnerHTML={{ 
+                      __html: dailyBrief.content
+                        .replace(/### (.*)/g, '<h4 class="mt-4 mb-2 font-bold text-indigo-300 text-[11px] uppercase tracking-wider">$1</h4>')
+                        .replace(/## (.*)/g, '<h3 class="mt-5 mb-2 font-bold text-indigo-400 text-xs border-b border-indigo-500/20 pb-1">$1</h3>')
+                        .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white">$1</strong>')
+                        .replace(/\- (.*)/g, '<li class="ml-4 list-disc marker:text-indigo-500/50 mb-1">$1</li>') 
+                        .replace(/\n/g, '<br />')
+                    }} />
+                  </div>
+                )}
 
                 {/* ═══ SCROLLING MARKET MARQUEE ═══ */}
                 {marketTickers.length > 0 && (
@@ -932,30 +1062,47 @@ export default function Dashboard() {
                         return (
                           <div
                             key={s.sector}
-                            className={`heatmap-cell relative rounded-xl p-3 border ${borderColor} cursor-default group`}
+                            className={`heatmap-cell relative rounded-xl p-3 border ${borderColor} cursor-default group ${s.trendFlipped ? 'animate-pulse ring-2 ring-cyan-500/50' : ''}`}
                             style={{
                               background: bgColor,
                               "--cell-glow": sent > 0.15 ? "rgba(16,185,129,0.3)" :
                                 sent < -0.15 ? "rgba(244,63,94,0.3)" : "rgba(100,116,139,0.15)",
                             } as React.CSSProperties}
                           >
-                            <div className="flex items-center gap-1.5 mb-1">
+                            <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                               <span className="text-sm">{sectorInfo.emoji}</span>
                               <span className="text-[10px] font-semibold text-slate-200 capitalize truncate">
                                 {s.sector.replace(/_/g, " ")}
                               </span>
+                              {s.trendFlipped && <span title="Trend Flipped!" className="text-[10px]">⚡</span>}
                             </div>
-                            <div className={`text-lg font-bold font-mono ${textColor}`}>
-                              {sent > 0 ? "+" : ""}{sent.toFixed(2)}
+                            <div className="flex items-end justify-between">
+                              <div className={`text-lg font-bold font-mono ${textColor}`}>
+                                {sent > 0 ? "+" : ""}{sent.toFixed(2)}
+                              </div>
+                              {s.trend && (
+                                <div className={`text-[10px] font-mono mb-1 ${s.trend === "accelerating" ? "text-emerald-400" : s.trend === "decelerating" ? "text-rose-400" : "text-slate-600/50"}`} title={`Momentum: ${s.momentum?.toFixed(2)}`}>
+                                  {s.trend === "accelerating" ? "↑↑" : s.trend === "decelerating" ? "↓↓" : "—"}
+                                </div>
+                              )}
                             </div>
                             <div className="text-[9px] text-slate-500 font-mono mt-0.5">
                               {s.event_count} events
                             </div>
 
                             {/* Tooltip on hover */}
-                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-20 w-40">
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-20 w-48">
                               <div className="bg-slate-900 border border-white/10 rounded-lg p-2.5 shadow-xl text-[10px] space-y-1">
                                 <div className="font-bold text-white capitalize">{s.sector.replace(/_/g, " ")}</div>
+                                
+                                {s.momentum !== undefined && (
+                                  <div className="flex justify-between border-b border-white/10 pb-1 mb-1">
+                                    <span className="text-slate-400">Momentum (24h vs 7d)</span>
+                                    <span className={`font-mono ${s.momentum > 0 ? "text-emerald-400" : s.momentum < 0 ? "text-rose-400" : "text-slate-400"}`}>
+                                      {s.momentum > 0 ? "+" : ""}{s.momentum.toFixed(2)}
+                                    </span>
+                                  </div>
+                                )}
                                 <div className="flex justify-between">
                                   <span className="text-emerald-400">▲ Bullish</span>
                                   <span className="text-white font-mono">{s.bullish} ({s.bullish_pct}%)</span>
@@ -1276,10 +1423,22 @@ export default function Dashboard() {
                                     ${inst}
                                   </span>
                                 ))}
-                                <span className="text-[10px] text-slate-600 font-mono">
-                                  {timeAgo(sig.created_at)}
-                                </span>
-                              </div>
+                                  <span className="text-[10px] text-slate-600 font-mono">
+                                    {timeAgo(sig.created_at)}
+                                  </span>
+                                  {sig.predicted_direction && (
+                                    <span
+                                      className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${
+                                        sig.predicted_direction === 'bullish' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                                        sig.predicted_direction === 'bearish' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
+                                        'bg-slate-500/10 text-slate-400 border-slate-500/20'
+                                      }`}
+                                    >
+                                      {sig.predicted_direction === 'bullish' ? '📈 Bullish' : sig.predicted_direction === 'bearish' ? '📉 Bearish' : '➖ Neutral'}
+                                      {sig.predicted_timeframe && ` (${sig.predicted_timeframe})`}
+                                    </span>
+                                  )}
+                                </div>
 
                               <p className="text-[13px] font-semibold text-slate-100 leading-snug">
                                 {sig.mechanism}

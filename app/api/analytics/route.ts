@@ -13,30 +13,77 @@ export async function GET() {
       .gte("enriched_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
       .not("sector", "is", null);
 
-    const sectorAgg: Record<string, { total: number; count: number; bullish: number; bearish: number; neutral: number }> = {};
+    const sectorAgg: Record<string, { 
+      total: number; count: number; bullish: number; bearish: number; neutral: number;
+      sum24h: number; count24h: number;
+      sum3d: number; count3d: number;
+      sum7d: number; count7d: number;
+    }> = {};
+
+    const now = Date.now();
+    const t24h = now - 24 * 60 * 60 * 1000;
+    const t3d = now - 3 * 24 * 60 * 60 * 1000;
+    const t7d = now - 7 * 24 * 60 * 60 * 1000;
     if (sectorSentiment) {
       for (const row of sectorSentiment) {
         const sector = row.sector || "other";
         if (!sectorAgg[sector]) {
-          sectorAgg[sector] = { total: 0, count: 0, bullish: 0, bearish: 0, neutral: 0 };
+          sectorAgg[sector] = { 
+            total: 0, count: 0, bullish: 0, bearish: 0, neutral: 0,
+            sum24h: 0, count24h: 0, sum3d: 0, count3d: 0, sum7d: 0, count7d: 0
+          };
         }
         sectorAgg[sector].total += row.sentiment_score;
         sectorAgg[sector].count++;
         if (row.sentiment_score > 0.2) sectorAgg[sector].bullish++;
         else if (row.sentiment_score < -0.2) sectorAgg[sector].bearish++;
         else sectorAgg[sector].neutral++;
+
+        const eventTime = new Date(row.enriched_at).getTime();
+        if (eventTime >= t7d) {
+          sectorAgg[sector].sum7d += row.sentiment_score;
+          sectorAgg[sector].count7d++;
+        }
+        if (eventTime >= t3d) {
+          sectorAgg[sector].sum3d += row.sentiment_score;
+          sectorAgg[sector].count3d++;
+        }
+        if (eventTime >= t24h) {
+          sectorAgg[sector].sum24h += row.sentiment_score;
+          sectorAgg[sector].count24h++;
+        }
       }
     }
 
-    const sectorSentimentSummary = Object.entries(sectorAgg).map(([sector, agg]) => ({
-      sector,
-      avg_sentiment: parseFloat((agg.total / agg.count).toFixed(3)),
-      event_count: agg.count,
-      bullish: agg.bullish,
-      bearish: agg.bearish,
-      neutral: agg.neutral,
-      bullish_pct: parseFloat(((agg.bullish / agg.count) * 100).toFixed(1)),
-    })).sort((a, b) => b.event_count - a.event_count);
+    const sectorSentimentSummary = Object.entries(sectorAgg).map(([sector, agg]) => {
+      const avg24h = agg.count24h > 0 ? agg.sum24h / agg.count24h : 0;
+      const avg3d = agg.count3d > 0 ? agg.sum3d / agg.count3d : 0;
+      const avg7d = agg.count7d > 0 ? agg.sum7d / agg.count7d : 0;
+      
+      const momentum = avg24h - avg7d;
+      let trend = "neutral";
+      if (momentum > 0.1) trend = "accelerating";
+      else if (momentum < -0.1) trend = "decelerating";
+
+      // Detect trend flip: was bearish over 7d, but bullish over 24h
+      const trendFlipped = (avg7d < -0.05 && avg24h > 0.1) || (avg7d > 0.05 && avg24h < -0.1);
+
+      return {
+        sector,
+        avg_sentiment: parseFloat((agg.total / agg.count).toFixed(3)),
+        event_count: agg.count,
+        bullish: agg.bullish,
+        bearish: agg.bearish,
+        neutral: agg.neutral,
+        bullish_pct: parseFloat(((agg.bullish / agg.count) * 100).toFixed(1)),
+        avg24h,
+        avg3d,
+        avg7d,
+        momentum,
+        trend,
+        trendFlipped
+      };
+    }).sort((a, b) => b.event_count - a.event_count);
 
     // ── 1b. Fear & Greed Index (composite) ──────────────────────────────
     // Weighted composite: sentiment across sectors → 0-100 scale

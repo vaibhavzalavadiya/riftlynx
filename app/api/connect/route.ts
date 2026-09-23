@@ -57,6 +57,27 @@ const DEEP_ANALYSIS_SCHEMA = {
   },
 };
 
+const PREDICTION_SCHEMA = {
+  name: "price_prediction",
+  strict: true,
+  schema: {
+    type: "object",
+    properties: {
+      predicted_direction: {
+        type: "string",
+        enum: ["bullish", "bearish", "neutral"],
+        description: "The predicted price direction for the affected instruments."
+      },
+      predicted_timeframe: {
+        type: "string",
+        description: "The expected timeframe for this move (e.g., '1-3 days', '1 week')."
+      }
+    },
+    required: ["predicted_direction", "predicted_timeframe"],
+    additionalProperties: false,
+  },
+};
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
@@ -168,6 +189,8 @@ Do these two events causally or thematically connect in a way that could move th
         }
 
         let deepWriteup: string | null = null;
+        let predicted_direction: string | null = null;
+        let predicted_timeframe: string | null = null;
 
         // Step 5: For high-confidence signals (>=85), run deep analysis with xhigh effort
         if (parsed.confidence >= 85) {
@@ -182,8 +205,19 @@ Do these two events causally or thematically connect in a way that could move th
               jsonSchema: DEEP_ANALYSIS_SCHEMA,
             });
             deepWriteup = deepRes.parsed.writeup;
+
+            const predRes = await callLLMJSON<{ predicted_direction: string, predicted_timeframe: string }>({
+              system: "You are a quantitative AI predicting short-term price movements based on market signals.",
+              prompt: `Analyze this signal and predict the price direction and timeframe.\n\nSignal: ${parsed.mechanism}\nAffected: ${parsed.instruments_affected.join(", ")}\nContext: ${deepWriteup}`,
+              reasoningEffort: "low",
+              temperature: 0.1,
+              maxTokens: 500,
+              jsonSchema: PREDICTION_SCHEMA
+            });
+            predicted_direction = predRes.parsed.predicted_direction;
+            predicted_timeframe = predRes.parsed.predicted_timeframe;
           } catch (deepErr) {
-            console.warn("Deep writeup generation error:", deepErr);
+            console.warn("Deep writeup / prediction generation error:", deepErr);
           }
         }
 
@@ -196,6 +230,8 @@ Do these two events causally or thematically connect in a way that could move th
           mechanism: parsed.mechanism,
           instruments_affected: parsed.instruments_affected,
           deep_writeup: deepWriteup,
+          predicted_direction: predicted_direction,
+          predicted_timeframe: predicted_timeframe,
         });
 
         if (!insertErr) {
