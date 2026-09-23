@@ -111,7 +111,7 @@ If you don't see any compelling non-obvious insight, reply with "NONE".`;
     }
 
     const typeMatch = output.match(/TYPE:\s*(.*)/i);
-    const contentMatch = output.match(/CONTENT:\s*(.*)/si);
+    const contentMatch = output.match(/CONTENT:\s*([\s\S]*)/i);
 
     if (typeMatch && contentMatch) {
       const type = typeMatch[1].trim().toLowerCase();
