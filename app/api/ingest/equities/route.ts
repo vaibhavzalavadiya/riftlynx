@@ -250,10 +250,10 @@ function parseEquityRSSItems(xml: string, feedName: string): RawEvent[] {
 async function fetchEquityRSSNews(): Promise<RawEvent[]> {
   const allEvents: RawEvent[] = [];
 
-  for (const feed of EQUITY_RSS_FEEDS) {
+  const fetchPromises = EQUITY_RSS_FEEDS.map(async (feed) => {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const timeoutId = setTimeout(() => controller.abort(), 6000); // 6s timeout for Vercel
 
       const res = await fetch(feed.url, {
         cache: "no-store",
@@ -268,21 +268,25 @@ async function fetchEquityRSSNews(): Promise<RawEvent[]> {
 
       if (!res.ok) {
         console.warn(`[equities] RSS fetch failed for ${feed.name}: ${res.status}`);
-        continue;
+        return [];
       }
 
       const xml = await res.text();
       const items = parseEquityRSSItems(xml, feed.name);
 
       // Take up to 10 most recent articles per outlet
-      allEvents.push(...items.slice(0, 10));
+      return items.slice(0, 10);
     } catch (err) {
       console.warn(
         `[equities] RSS error for ${feed.name}:`,
         err instanceof Error ? err.message : String(err)
       );
+      return [];
     }
-  }
+  });
+
+  const results = await Promise.all(fetchPromises);
+  results.forEach(items => allEvents.push(...items));
 
   return allEvents;
 }

@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
         )
       `)
       .gte("confidence", minConfidence)
-      .order("confidence", { ascending: false })
+      .order("created_at", { ascending: false })
       .limit(limit);
 
     if (error) {

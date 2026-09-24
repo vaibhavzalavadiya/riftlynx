@@ -534,10 +534,10 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
     "central bank", "reserve", "safe haven", "hedge", "metals",
   ];
 
-  for (const feed of METALS_RSS_FEEDS) {
+  const fetchPromises = METALS_RSS_FEEDS.map(async (feed) => {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout to stay under Vercel 10s limit
 
       const res = await fetch(feed.url, {
         cache: "no-store",
@@ -552,13 +552,11 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
 
       if (!res.ok) {
         console.warn(`Metals RSS fetch failed for ${feed.name}: ${res.status}`);
-        continue;
+        return [];
       }
 
       const xml = await res.text();
-      console.log(`[Metals RSS] ${feed.name}: fetched ${xml.length} bytes, has <item>: ${xml.includes("<item")}`);
       let items = parseMetalsRSS(xml, feed.name, feed.defaultCategory);
-      console.log(`[Metals RSS] ${feed.name}: parsed ${items.length} items`);
 
       // For general feeds, filter to only commodity-relevant articles
       if (GENERAL_FEED_NAMES.includes(feed.name)) {
@@ -566,18 +564,20 @@ async function fetchMetalsNews(): Promise<RawEvent[]> {
           const text = `${item.headline} ${item.body || ""}`.toLowerCase();
           return COMMODITY_KEYWORDS.some((kw) => text.includes(kw));
         });
-        console.log(`[Metals RSS] ${feed.name}: ${items.length} items after keyword filter`);
       }
 
-      // Take up to 10 articles per outlet
-      allEvents.push(...items.slice(0, 10));
+      return items.slice(0, 10);
     } catch (err) {
       console.warn(
         `Metals RSS error for ${feed.name}:`,
         err instanceof Error ? err.message : String(err)
       );
+      return [];
     }
-  }
+  });
+
+  const results = await Promise.all(fetchPromises);
+  results.forEach(items => allEvents.push(...items));
 
   return allEvents;
 }

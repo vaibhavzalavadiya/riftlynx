@@ -980,7 +980,7 @@ export default function Dashboard() {
                 </div>
 
                 {/* ═══ DAILY MARKET BRIEF ═══ */}
-                {dailyBrief && (
+                {dailyBrief && !highImpactOnly && sectorFilter === "all" && !searchQuery && (
                   <div className="rounded-xl bg-gradient-to-br from-indigo-950/40 to-slate-900 border border-indigo-500/20 p-4 shadow-lg shadow-indigo-900/10">
                     <div className="flex items-center gap-2 mb-3">
                       <span className="text-xl">🌅</span>

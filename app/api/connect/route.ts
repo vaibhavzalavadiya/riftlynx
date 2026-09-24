@@ -183,6 +183,8 @@ Do these two events causally or thematically connect in a way that could move th
           jsonSchema: CONNECTOR_SCHEMA,
         });
 
+        parsed.confidence = Math.max(0, Math.min(100, Number(parsed.confidence)));
+
         // Cross-sector boost: connections spanning different sectors are more valuable
         if (current.sector && past.sector && current.sector !== past.sector) {
           parsed.confidence = Math.min(100, parsed.confidence + 10);
