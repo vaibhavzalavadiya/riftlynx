@@ -434,7 +434,7 @@ function decodeHTMLEntities(text: string): string {
 async function fetchRSSNews(): Promise<RawEvent[]> {
   const allEvents: RawEvent[] = [];
 
-  for (const feed of RSS_FEEDS) {
+  const fetchPromises = RSS_FEEDS.map(async (feed) => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -452,21 +452,25 @@ async function fetchRSSNews(): Promise<RawEvent[]> {
 
       if (!res.ok) {
         console.warn(`RSS fetch failed for ${feed.name}: ${res.status}`);
-        continue;
+        return [];
       }
 
       const xml = await res.text();
       const items = parseRSSItems(xml, feed.name);
 
       // Take up to 8 most recent articles per outlet
-      allEvents.push(...items.slice(0, 8));
+      return items.slice(0, 8);
     } catch (err) {
       console.warn(
         `RSS error for ${feed.name}:`,
         err instanceof Error ? err.message : String(err)
       );
+      return [];
     }
-  }
+  });
+
+  const results = await Promise.all(fetchPromises);
+  results.forEach(items => allEvents.push(...items));
 
   return allEvents;
 }

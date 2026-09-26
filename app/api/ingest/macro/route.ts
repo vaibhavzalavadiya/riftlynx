@@ -313,10 +313,10 @@ function parseMacroRSSItems(xml: string, feedName: string, defaultCategory: stri
 async function fetchMacroNews(): Promise<RawEvent[]> {
   const allEvents: RawEvent[] = [];
 
-  for (const feed of MACRO_RSS_FEEDS) {
+  const fetchPromises = MACRO_RSS_FEEDS.map(async (feed) => {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
       const res = await fetch(feed.url, {
         cache: "no-store",
@@ -331,19 +331,23 @@ async function fetchMacroNews(): Promise<RawEvent[]> {
 
       if (!res.ok) {
         console.warn(`[macro] RSS fetch failed for ${feed.name}: ${res.status}`);
-        continue;
+        return [];
       }
 
       const xml = await res.text();
       const items = parseMacroRSSItems(xml, feed.name, feed.defaultCategory);
-      allEvents.push(...items.slice(0, 10));
+      return items.slice(0, 10);
     } catch (err) {
       console.warn(
         `[macro] RSS error for ${feed.name}:`,
         err instanceof Error ? err.message : String(err)
       );
+      return [];
     }
-  }
+  });
+
+  const results = await Promise.all(fetchPromises);
+  results.forEach(items => allEvents.push(...items));
 
   return allEvents;
 }

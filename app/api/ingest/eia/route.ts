@@ -299,7 +299,7 @@ function parseCommodityRSS(xml: string, feedName: string, defaultCat: string): R
 async function fetchCommodityNews(): Promise<RawEvent[]> {
   const allEvents: RawEvent[] = [];
 
-  for (const feed of COMMODITY_RSS_FEEDS) {
+  const fetchPromises = COMMODITY_RSS_FEEDS.map(async (feed) => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -317,21 +317,25 @@ async function fetchCommodityNews(): Promise<RawEvent[]> {
 
       if (!res.ok) {
         console.warn(`Commodity RSS fetch failed for ${feed.name}: ${res.status}`);
-        continue;
+        return [];
       }
 
       const xml = await res.text();
       const items = parseCommodityRSS(xml, feed.name, feed.defaultCategory);
 
       // Take up to 8 articles per outlet
-      allEvents.push(...items.slice(0, 8));
+      return items.slice(0, 8);
     } catch (err) {
       console.warn(
         `Commodity RSS error for ${feed.name}:`,
         err instanceof Error ? err.message : String(err)
       );
+      return [];
     }
-  }
+  });
+
+  const results = await Promise.all(fetchPromises);
+  results.forEach(items => allEvents.push(...items));
 
   return allEvents;
 }

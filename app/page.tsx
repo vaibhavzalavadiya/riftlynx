@@ -217,7 +217,7 @@ export default function Dashboard() {
   const [marketTickers, setMarketTickers] = useState<MarketTicker[]>([]);
   const [watchlistTickers, setWatchlistTickers] = useState<{ ticker: string; name: string }[]>([]);
   const [newWatchlistTicker, setNewWatchlistTicker] = useState("");
-  const [highImpactOnly, setHighImpactOnly] = useState(false);
+  const [showMorningBrief, setShowMorningBrief] = useState(false);
   const [dailyBrief, setDailyBrief] = useState<{ brief_date: string; content: string; } | null>(null);
   const [insights, setInsights] = useState<{ type: string; content: string; }[]>([]);
 
@@ -447,17 +447,7 @@ export default function Dashboard() {
     );
   });
 
-  const impactFiltered = searchFiltered.filter((e) => {
-    if (highImpactOnly) {
-      if (e.enriched_events && e.enriched_events.length > 0) {
-        const impact = e.enriched_events[0].impact_score || 1;
-        if (impact < 8) return false;
-      } else {
-        return false; // Not enriched or no impact score yet
-      }
-    }
-    return true;
-  });
+  const impactFiltered = searchFiltered; // Removed impact filtering as per user request
 
   const newsEvents = impactFiltered.filter(isNewsEvent);
   const marketEvents = impactFiltered.filter((e) => !isNewsEvent(e));
@@ -967,11 +957,11 @@ export default function Dashboard() {
                     <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer hover:text-slate-200 transition-colors">
                       <input
                         type="checkbox"
-                        checked={highImpactOnly}
-                        onChange={(e) => setHighImpactOnly(e.target.checked)}
-                        className="rounded border-slate-700 bg-slate-800 text-rose-500 focus:ring-rose-500 focus:ring-offset-0"
+                        checked={showMorningBrief}
+                        onChange={(e) => setShowMorningBrief(e.target.checked)}
+                        className="rounded border-slate-700 bg-slate-800 text-indigo-500 focus:ring-indigo-500 focus:ring-offset-0"
                       />
-                      <span>🔥 High Impact Only</span>
+                      <span>🌅 Show Morning Brief</span>
                     </label>
                     <span className="text-[10px] text-slate-600 font-mono hidden md:inline-block">
                       {newsEvents.length} news · {marketEvents.length} alerts
@@ -980,7 +970,7 @@ export default function Dashboard() {
                 </div>
 
                 {/* ═══ DAILY MARKET BRIEF ═══ */}
-                {dailyBrief && !highImpactOnly && sectorFilter === "all" && !searchQuery && (
+                {dailyBrief && showMorningBrief && sectorFilter === "all" && !searchQuery && (
                   <div className="rounded-xl bg-gradient-to-br from-indigo-950/40 to-slate-900 border border-indigo-500/20 p-4 shadow-lg shadow-indigo-900/10">
                     <div className="flex items-center gap-2 mb-3">
                       <span className="text-xl">🌅</span>
