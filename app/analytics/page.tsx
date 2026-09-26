@@ -11,6 +11,12 @@ interface AnalyticsData {
     total_connections: number;
     high_confidence_signals: number;
   };
+  fear_greed: {
+    score: number;
+    label: string;
+    sentiment_component: number;
+    bullish_ratio: number;
+  };
   sector_sentiment: {
     sector: string;
     avg_sentiment: number;
@@ -19,6 +25,12 @@ interface AnalyticsData {
     bearish: number;
     neutral: number;
     bullish_pct: number;
+    avg24h: number;
+    avg3d: number;
+    avg7d: number;
+    momentum: number;
+    trend: string;
+    trendFlipped: boolean;
   }[];
   win_rate_by_bracket: {
     bracket: string;
@@ -36,6 +48,12 @@ interface AnalyticsData {
     date: string;
     total: number;
     by_category: Record<string, number>;
+  }[];
+  sentiment_timeline: {
+    date: string;
+    crypto: number | null;
+    equities: number | null;
+    energy: number | null;
   }[];
   sector_correlations: { pair: string; count: number }[];
 }
@@ -196,6 +214,119 @@ export default function AnalyticsDashboard() {
                   <span className="text-[10px] text-slate-500 font-mono">{t.count}</span>
                 </div>
               ))}
+            </div>
+          </div>
+          {/* EVENT VOLUME CHART */}
+          <div className="glass-panel p-6 rounded-2xl border border-white/5 lg:col-span-2">
+            <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
+              <span className="text-indigo-400">📈</span> 14-Day Event Ingestion Volume
+            </h3>
+            <div className="h-[200px] w-full flex items-end justify-between gap-1 mt-4 relative">
+              {data.event_volume.length === 0 ? (
+                <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-500">
+                  No volume data available.
+                </div>
+              ) : (
+                data.event_volume.map((day, i) => {
+                  const maxVol = Math.max(...data.event_volume.map(d => d.total), 1);
+                  const heightPct = (day.total / maxVol) * 100;
+                  const d = new Date(day.date);
+                  const dateLabel = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                  
+                  return (
+                    <div key={day.date} className="relative group w-full flex flex-col items-center justify-end h-full">
+                      <div className="absolute -top-12 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 border border-white/10 p-2 rounded text-[10px] z-10 w-24 text-center pointer-events-none shadow-xl">
+                        <div className="text-slate-300 font-bold">{dateLabel}</div>
+                        <div className="text-indigo-400 font-mono mt-0.5">{day.total} events</div>
+                      </div>
+                      <div 
+                        className="w-full bg-gradient-to-t from-indigo-900/50 to-indigo-500/80 rounded-t-sm hover:brightness-125 transition-all"
+                        style={{ height: `${heightPct}%`, minHeight: '4px' }}
+                      />
+                      <div className="text-[9px] font-mono text-slate-500 mt-2 truncate w-full text-center">
+                        {dateLabel}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* AI SENTIMENT TIMELINE CHART */}
+          <div className="glass-panel p-6 rounded-2xl border border-white/5 lg:col-span-2">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <span className="text-fuchsia-400">🧠</span> Sector Sentiment Evolution (14 Days)
+              </h3>
+              <div className="flex items-center gap-3 text-[10px] font-mono">
+                <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400"></span>Crypto</div>
+                <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400"></span>Equities</div>
+                <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-400"></span>Energy</div>
+              </div>
+            </div>
+            
+            <div className="h-[250px] w-full relative mt-4 pb-8">
+              {/* Y-axis grid lines */}
+              <div className="absolute inset-0 bottom-8 flex flex-col justify-between">
+                {[1, 0.5, 0, -0.5, -1].map((val) => (
+                  <div key={val} className="w-full h-px bg-white/5 relative flex items-center">
+                    <span className="absolute -left-6 text-[9px] font-mono text-slate-500 w-5 text-right">{val > 0 ? '+'+val : val}</span>
+                  </div>
+                ))}
+              </div>
+              
+              <svg className="absolute inset-0 bottom-8 h-[calc(100%-2rem)] w-full overflow-visible" preserveAspectRatio="none">
+                {/* 0 line */}
+                <line x1="0" y1="50%" x2="100%" y2="50%" stroke="rgba(255,255,255,0.2)" strokeWidth="1" strokeDasharray="4 4" />
+                
+                {data.sentiment_timeline && data.sentiment_timeline.length > 0 && (
+                  <>
+                    {/* Draw Paths */}
+                    {['crypto', 'equities', 'energy'].map((sector, sIdx) => {
+                      const colors = { crypto: '#fbbf24', equities: '#34d399', energy: '#fb7185' };
+                      const color = colors[sector as keyof typeof colors];
+                      
+                      // Filter out nulls but keep track of indices for X position
+                      const points = data.sentiment_timeline.map((day, i) => {
+                        const val = day[sector as keyof typeof day] as number | null;
+                        if (val === null) return null;
+                        // Map val [-1, 1] to y [100%, 0%]
+                        const y = ((1 - val) / 2) * 100;
+                        const x = (i / Math.max(1, data.sentiment_timeline.length - 1)) * 100;
+                        return { x, y, val };
+                      }).filter(Boolean) as {x: number, y: number, val: number}[];
+
+                      if (points.length < 2) return null;
+
+                      const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x}% ${p.y}%`).join(' ');
+
+                      return (
+                        <g key={sector}>
+                          <path d={pathD} fill="none" stroke={color} strokeWidth="2" className="drop-shadow-[0_0_4px_rgba(255,255,255,0.3)]" />
+                          {points.map((p, i) => (
+                            <circle key={i} cx={`${p.x}%`} cy={`${p.y}%`} r="3" fill="#0f172a" stroke={color} strokeWidth="1.5" />
+                          ))}
+                        </g>
+                      );
+                    })}
+                  </>
+                )}
+              </svg>
+
+              {/* X-Axis labels for line chart */}
+              <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
+                {data.sentiment_timeline && data.sentiment_timeline.map((day, i) => {
+                  const d = new Date(day.date);
+                  // Show every 2nd day or first/last to avoid crowding
+                  const showLabel = i === 0 || i === data.sentiment_timeline.length - 1 || i % 2 === 0;
+                  return (
+                    <div key={day.date} className="text-[9px] font-mono text-slate-500 truncate text-center" style={{ width: `${100/data.sentiment_timeline.length}%` }}>
+                      {showLabel ? d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ''}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

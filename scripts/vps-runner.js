@@ -258,6 +258,22 @@ async function runInsights() {
   }
 }
 
+async function runNarratives() {
+  log("🧵 [Cycle 6] Detecting Evolving Narratives...");
+
+  try {
+    const narrativesRes = await fetchEndpoint("/api/narratives/detect");
+    const nData = narrativesRes.data;
+    if (nData && nData.ok) {
+      log(`   ✅ Narratives: Detected ${nData.narratives_detected ?? 0}, Saved/Updated ${nData.narratives_saved ?? 0}`);
+    } else {
+      log(`   Narratives: ${nData?.message || JSON.stringify(nData)}`);
+    }
+  } catch (err) {
+    log(`   ❌ Narratives Error: ${err.message}`);
+  }
+}
+
 async function main() {
   log("🚀 Nexovue Autonomous 24/7 Engine Started");
   log(`   Target Server: ${BASE_URL}`);
@@ -274,6 +290,7 @@ async function main() {
   await runConnect();
   await runDailyBrief();
   await runInsights();
+  await runNarratives();
 
   // Schedule recurring loops
   setInterval(async () => {
@@ -290,6 +307,7 @@ async function main() {
       await runConnect();
       await runDailyBrief();
       await runInsights();
+      await runNarratives();
     } catch (e) {
       log("Error in Connect loop: " + e.message);
     }

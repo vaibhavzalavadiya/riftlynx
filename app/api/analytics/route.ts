@@ -2,6 +2,61 @@ import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
+export interface AnalyticsData {
+  elapsed_ms: number;
+  stats: {
+    total_events: number;
+    total_enriched: number;
+    total_connections: number;
+    high_confidence_signals: number;
+  };
+  fear_greed: {
+    score: number;
+    label: string;
+    sentiment_component: number;
+    bullish_ratio: number;
+  };
+  sector_sentiment: {
+    sector: string;
+    avg_sentiment: number;
+    event_count: number;
+    bullish: number;
+    bearish: number;
+    neutral: number;
+    bullish_pct: number;
+    avg24h: number;
+    avg3d: number;
+    avg7d: number;
+    momentum: number;
+    trend: string;
+    trendFlipped: boolean;
+  }[];
+  win_rate_by_bracket: {
+    bracket: string;
+    wins: number;
+    losses: number;
+    neutral: number;
+    no_action: number;
+    total_pnl: number;
+    count: number;
+    win_rate: number;
+    avg_pnl: number;
+  }[];
+  top_tickers: { ticker: string; count: number }[];
+  event_volume: {
+    date: string;
+    total: number;
+    by_category: Record<string, number>;
+  }[];
+  sentiment_timeline: {
+    date: string;
+    crypto: number | null;
+    equities: number | null;
+    energy: number | null;
+  }[];
+  sector_correlations: { pair: string; count: number }[];
+}
+
 export async function GET() {
   try {
     const startTime = Date.now();
@@ -219,6 +274,47 @@ export async function GET() {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
+    // ── 4b. Sentiment Timeline by Day (last 14 days) ────────────────────────
+    const dailySentimentAgg: Record<string, {
+      cryptoSum: number; cryptoCount: number;
+      equitiesSum: number; equitiesCount: number;
+      energySum: number; energyCount: number;
+    }> = {};
+
+    if (sectorSentiment) {
+      for (const row of sectorSentiment) {
+        // filter out old
+        const rowTime = new Date(row.enriched_at).getTime();
+        if (rowTime < new Date(fourteenDaysAgo).getTime()) continue;
+
+        const day = row.enriched_at.slice(0, 10);
+        if (!dailySentimentAgg[day]) {
+          dailySentimentAgg[day] = { cryptoSum: 0, cryptoCount: 0, equitiesSum: 0, equitiesCount: 0, energySum: 0, energyCount: 0 };
+        }
+        
+        const cat = row.sector || "";
+        if (cat === "crypto") {
+          dailySentimentAgg[day].cryptoSum += row.sentiment_score;
+          dailySentimentAgg[day].cryptoCount++;
+        } else if (cat === "equities" || cat === "equities_india") {
+          dailySentimentAgg[day].equitiesSum += row.sentiment_score;
+          dailySentimentAgg[day].equitiesCount++;
+        } else if (cat === "crude_oil" || cat === "natural_gas") {
+          dailySentimentAgg[day].energySum += row.sentiment_score;
+          dailySentimentAgg[day].energyCount++;
+        }
+      }
+    }
+
+    const sentimentTimeline = Object.entries(dailySentimentAgg)
+      .map(([date, agg]) => ({
+        date,
+        crypto: agg.cryptoCount > 0 ? parseFloat((agg.cryptoSum / agg.cryptoCount).toFixed(2)) : null,
+        equities: agg.equitiesCount > 0 ? parseFloat((agg.equitiesSum / agg.equitiesCount).toFixed(2)) : null,
+        energy: agg.energyCount > 0 ? parseFloat((agg.energySum / agg.energyCount).toFixed(2)) : null,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
     // ── 5. Overall stats ───────────────────────────────────────────────
     const { count: totalEvents } = await supabaseAdmin
       .from("raw_events")
@@ -284,6 +380,7 @@ export async function GET() {
       win_rate_by_bracket: winRateByBracket,
       top_tickers: topTickers,
       event_volume: eventVolume,
+      sentiment_timeline: sentimentTimeline,
       sector_correlations: sectorCorrelations,
     });
   } catch (err) {

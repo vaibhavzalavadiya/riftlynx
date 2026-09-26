@@ -94,6 +94,18 @@ interface GainerStock {
   related_news: GainerNewsItem[];
 }
 
+interface Narrative {
+  id: string;
+  title: string;
+  summary: string;
+  sector: string;
+  status: "active" | "dormant" | "resolved";
+  tickers: string[];
+  event_ids: string[];
+  created_at: string;
+  updated_at: string;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -190,13 +202,14 @@ function isBaselineEvent(evt: RawEvent): boolean {
 // ---------------------------------------------------------------------------
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState<"signals" | "feed" | "watchlist" | "history" | "ask">("feed");
+  const [activeTab, setActiveTab] = useState<"signals" | "feed" | "watchlist" | "history" | "ask" | "narratives">("feed");
   const [sectorFilter, setSectorFilter] = useState<string>("all");
   const [selectedWatchlistTicker, setSelectedWatchlistTicker] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [events, setEvents] = useState<RawEvent[]>([]);
   const [signals, setSignals] = useState<SignalItem[]>([]);
+  const [narratives, setNarratives] = useState<Narrative[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSignal, setSelectedSignal] = useState<SignalItem | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -236,6 +249,23 @@ export default function Dashboard() {
     trendFlipped?: boolean;
   }[]>([]);
 
+  // Ask AI Chat state
+  const [chatMessages, setChatMessages] = useState<{ role: "user" | "assistant"; content: string; context?: { events_used: number; signals_used: number; macro_indicators: number }; elapsed_ms?: number }[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatSuggestions] = useState([
+    "Why is gold moving today?",
+    "What's the connection between oil prices and INR?",
+    "Summarize crypto sentiment this week",
+    "What are the biggest risks right now?",
+    "Which sectors are most bullish today?",
+    "Explain the impact of Fed rate decisions on metals",
+  ]);
+
+  // Why? Explainer state
+  const [explanations, setExplanations] = useState<Record<string, string>>({});
+  const [explainLoading, setExplainLoading] = useState<Record<string, boolean>>({});
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
@@ -256,14 +286,17 @@ export default function Dashboard() {
         eventsUrl = "/api/events?limit=100&category=india_macro";
       }
 
-      const [eventsRes, signalsRes] = await Promise.all([
+      const [eventsRes, signalsRes, narrativesRes] = await Promise.all([
         fetch(eventsUrl),
         fetch("/api/signals?limit=50"),
+        fetch("/api/narratives"),
       ]);
       const eventsData = await eventsRes.json();
       const signalsData = await signalsRes.json();
+      const narrativesData = await narrativesRes.json();
       if (eventsData.events) setEvents(eventsData.events);
       if (signalsData.signals) setSignals(signalsData.signals);
+      if (narrativesData.narratives) setNarratives(narrativesData.narratives);
 
       // Fetch top gainers when equities filter is active
       if (sectorFilter === "equities") {
@@ -397,6 +430,96 @@ export default function Dashboard() {
       }
     } catch (err) {
       console.error("Failed to remove from watchlist", err);
+    }
+  };
+
+  // ── Ask AI Chat Handler ──
+  const sendChat = async (overrideQuestion?: string) => {
+    const question = overrideQuestion || chatInput.trim();
+    if (!question || chatLoading) return;
+
+    const userMsg = { role: "user" as const, content: question };
+    setChatMessages(prev => [...prev, userMsg]);
+    setChatInput("");
+    setChatLoading(true);
+
+    try {
+      const historyForApi = chatMessages.slice(-8).map(m => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, history: historyForApi }),
+      });
+
+      const data = await res.json();
+
+      if (data.ok && data.answer) {
+        setChatMessages(prev => [...prev, {
+          role: "assistant",
+          content: data.answer,
+          context: data.context,
+          elapsed_ms: data.elapsed_ms,
+        }]);
+      } else {
+        setChatMessages(prev => [...prev, {
+          role: "assistant",
+          content: `⚠️ Error: ${data.error || "Failed to get response"}`,
+        }]);
+      }
+    } catch (err) {
+      setChatMessages(prev => [...prev, {
+        role: "assistant",
+        content: `⚠️ Network error: ${err instanceof Error ? err.message : "Unknown error"}`,
+      }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  // ── Why? Explainer Handler ──
+  const explainEvent = async (event: RawEvent) => {
+    const eventId = event.id;
+    
+    // Toggle: if already shown, hide it
+    if (explanations[eventId]) {
+      setExplanations(prev => {
+        const next = { ...prev };
+        delete next[eventId];
+        return next;
+      });
+      return;
+    }
+
+    setExplainLoading(prev => ({ ...prev, [eventId]: true }));
+
+    try {
+      const enriched = event.enriched_events?.[0];
+      const res = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event_id: eventId,
+          headline: event.headline,
+          summary: enriched?.summary,
+          tickers: enriched?.tickers,
+          sector: enriched?.sector,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.ok && data.explanation) {
+        setExplanations(prev => ({ ...prev, [eventId]: data.explanation }));
+      } else {
+        setExplanations(prev => ({ ...prev, [eventId]: `Unable to generate explanation: ${data.error || "Unknown error"}` }));
+      }
+    } catch (err) {
+      setExplanations(prev => ({ ...prev, [eventId]: `Error: ${err instanceof Error ? err.message : "Network error"}` }));
+    } finally {
+      setExplainLoading(prev => ({ ...prev, [eventId]: false }));
     }
   };
 
@@ -676,17 +799,50 @@ export default function Dashboard() {
             ))}
           </div>
 
-          {evt.url && (
-            <a
-              href={evt.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-medium text-cyan-400 hover:text-cyan-300 transition-colors"
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => explainEvent(evt)}
+              disabled={explainLoading[evt.id]}
+              className="text-[11px] font-semibold text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
             >
-              Read full article on {outlet.label} →
-            </a>
-          )}
+              {explainLoading[evt.id] ? (
+                <span className="w-3 h-3 border-2 border-purple-400/30 border-t-purple-400 rounded-full animate-spin inline-block"></span>
+              ) : (
+                "🧠"
+              )}
+              Why?
+            </button>
+            {evt.url && (
+              <a
+                href={evt.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-medium text-cyan-400 hover:text-cyan-300 transition-colors"
+              >
+                Read full article →
+              </a>
+            )}
+          </div>
         </div>
+        
+        {/* Why? Explanation Display */}
+        {explanations[evt.id] && (
+          <div className="mt-2 p-3 rounded-lg bg-gradient-to-br from-purple-900/40 to-slate-900/80 border border-purple-500/20 relative animate-in fade-in slide-in-from-top-2 duration-300">
+            <button 
+              onClick={() => explainEvent(evt)}
+              className="absolute top-2 right-2 text-slate-500 hover:text-slate-300 cursor-pointer"
+            >
+              ✕
+            </button>
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <span className="text-sm">🧠</span>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-400">Why this matters</span>
+            </div>
+            <p className="text-[11.5px] text-slate-200 leading-relaxed font-medium">
+              {explanations[evt.id]}
+            </p>
+          </div>
+        )}
       </article>
     );
   };
@@ -748,17 +904,51 @@ export default function Dashboard() {
           </p>
         )}
 
-        <div className="flex items-center gap-2 pt-0.5">
-          {enrichment && sentimentBadge(enrichment.sentiment_score)}
-          {enrichment?.tickers?.map((t) => (
-            <span
-              key={t}
-              className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 rounded border border-amber-500/20"
-            >
-              ${t}
-            </span>
-          ))}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            {enrichment && sentimentBadge(enrichment.sentiment_score)}
+            {enrichment?.tickers?.map((t) => (
+              <span
+                key={t}
+                className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 rounded border border-amber-500/20"
+              >
+                ${t}
+              </span>
+            ))}
+          </div>
+          
+          <button
+            onClick={() => explainEvent(evt)}
+            disabled={explainLoading[evt.id]}
+            className="text-[11px] font-semibold text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+          >
+            {explainLoading[evt.id] ? (
+              <span className="w-3 h-3 border-2 border-purple-400/30 border-t-purple-400 rounded-full animate-spin inline-block"></span>
+            ) : (
+              "🧠"
+            )}
+            Why?
+          </button>
         </div>
+
+        {/* Why? Explanation Display */}
+        {explanations[evt.id] && (
+          <div className="mt-2 p-3 rounded-lg bg-gradient-to-br from-purple-900/40 to-slate-900/80 border border-purple-500/20 relative animate-in fade-in slide-in-from-top-2 duration-300">
+            <button 
+              onClick={() => explainEvent(evt)}
+              className="absolute top-2 right-2 text-slate-500 hover:text-slate-300 cursor-pointer"
+            >
+              ✕
+            </button>
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <span className="text-sm">🧠</span>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-400">Why this matters</span>
+            </div>
+            <p className="text-[11.5px] text-slate-200 leading-relaxed font-medium">
+              {explanations[evt.id]}
+            </p>
+          </div>
+        )}
       </div>
     );
   };
@@ -882,6 +1072,7 @@ export default function Dashboard() {
             {[
               { key: "feed" as const, label: "Live Feed", count: displayEvents.length },
               { key: "signals" as const, label: "Signals", count: highConfidenceSignals.length },
+              { key: "narratives" as const, label: "🧵 Narratives", count: narratives.filter(n => n.status === "active").length },
               { key: "ask" as const, label: "🧠 Ask AI" },
               { key: "watchlist" as const, label: "Watchlist", count: watchlistSignals.length },
               { key: "history" as const, label: "History", count: signals.length },
@@ -1361,6 +1552,89 @@ export default function Dashboard() {
               </div>
             )}
 
+            {/* ════════════ NARRATIVES ════════════ */}
+            {activeTab === "narratives" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">Evolving Narratives</h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Stories and macro threads connected across multiple events, detected automatically by AI.
+                    </p>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    {narratives.filter(n => n.status === "active").length} active threads
+                  </span>
+                </div>
+
+                {narratives.length === 0 ? (
+                  <div className="glass-panel rounded-xl p-12 text-center space-y-3">
+                    <div className="text-3xl">🧵</div>
+                    <h3 className="text-sm font-semibold text-slate-200">No Narratives Detected Yet</h3>
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                      The AI is currently monitoring market events. Once multiple events connect into a broader story, they will appear here as ongoing narratives.
+                    </p>
+                    <div className="flex items-center justify-center gap-2 text-[10px] text-emerald-400/70 font-mono">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Auto-tracking active
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {narratives.map((n) => {
+                      const sector = getSectorStyle(n.sector);
+                      return (
+                        <div key={n.id} className="glass-panel rounded-xl p-5 border border-white/8 space-y-3 relative overflow-hidden group">
+                          {/* Top accent line */}
+                          <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${n.status === 'active' ? 'from-purple-500 to-cyan-400' : 'from-slate-600 to-slate-500 opacity-50'}`} />
+                          
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-sm font-bold text-slate-100 pr-16">{n.title}</h3>
+                            <span className={`absolute top-4 right-4 px-2 py-0.5 text-[9px] font-mono uppercase font-bold rounded border ${
+                              n.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 
+                              n.status === 'resolved' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' :
+                              'bg-slate-500/10 text-slate-400 border-slate-500/20'
+                            }`}>
+                              {n.status}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap pb-1">
+                            <span className={`text-[9px] font-mono uppercase ${sector.color}`}>
+                              {sector.emoji} {sector.label}
+                            </span>
+                            <span className="text-slate-600 text-[8px]">│</span>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              Updated {timeAgo(n.updated_at)}
+                            </span>
+                            <span className="text-slate-600 text-[8px]">│</span>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {n.event_ids.length} connected events
+                            </span>
+                          </div>
+
+                          <p className="text-[12px] text-slate-300 leading-relaxed bg-slate-900/50 p-3 rounded-lg border border-white/5">
+                            {n.summary}
+                          </p>
+
+                          {n.tickers && n.tickers.length > 0 && (
+                            <div className="flex items-center gap-1.5 pt-2 flex-wrap">
+                              <span className="text-[9px] text-slate-500 font-mono uppercase mr-1">Key Tickers:</span>
+                              {n.tickers.map(t => (
+                                <span key={t} className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 rounded border border-amber-500/20">
+                                  ${t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ════════════ SIGNALS RADAR ════════════ */}
             {activeTab === "signals" && (
               <div className="space-y-4">
@@ -1573,6 +1847,212 @@ export default function Dashboard() {
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ════════════ ASK AI ════════════ */}
+            {activeTab === "ask" && (
+              <div className="flex flex-col h-[75vh]">
+                {/* Chat Header */}
+                <div className="flex items-center justify-between pb-3 border-b border-white/5">
+                  <div>
+                    <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                      <span className="text-lg">🧠</span> Nexovue AI Assistant
+                    </h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Ask anything about markets — powered by your live data, signals, and macro indicators
+                    </p>
+                  </div>
+                  {chatMessages.length > 0 && (
+                    <button
+                      onClick={() => setChatMessages([])}
+                      className="px-2.5 py-1 text-[10px] text-slate-500 hover:text-rose-400 border border-white/5 hover:border-rose-500/30 rounded transition cursor-pointer"
+                    >
+                      Clear Chat
+                    </button>
+                  )}
+                </div>
+
+                {/* Chat Messages Area */}
+                <div className="flex-1 overflow-y-auto py-4 space-y-4 scrollbar-hide">
+                  {chatMessages.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full space-y-6">
+                      {/* Welcome State */}
+                      <div className="text-center space-y-3">
+                        <div className="text-5xl mb-2">🧠</div>
+                        <h3 className="text-lg font-bold text-white">Your Personal Market Brain</h3>
+                        <p className="text-xs text-slate-400 max-w-md">
+                          I have access to all your live news, enriched events, AI signals, macro data, and market snapshots.
+                          Ask me anything and I&apos;ll give you data-driven answers.
+                        </p>
+                      </div>
+
+                      {/* Suggestion Cards */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 w-full max-w-lg">
+                        {chatSuggestions.map((suggestion, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => sendChat(suggestion)}
+                            className="text-left p-3 rounded-lg bg-slate-900/60 border border-white/5 hover:border-cyan-500/30 hover:bg-slate-800/60 transition group cursor-pointer"
+                          >
+                            <span className="text-[11px] text-slate-400 group-hover:text-cyan-300 transition-colors">
+                              {suggestion}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Data Sources */}
+                      <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                        {["Live Events", "AI Signals", "Macro Data", "Sector Sentiment", "Price Snapshots"].map((source) => (
+                          <span key={source} className="px-2 py-0.5 text-[9px] font-mono bg-emerald-500/10 text-emerald-400/70 border border-emerald-500/15 rounded-full">
+                            ✓ {source}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {chatMessages.map((msg, idx) => (
+                        <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                          <div className={`max-w-[85%] ${msg.role === "user" ? "ml-8" : "mr-8"}`}>
+                            {/* Message Header */}
+                            <div className={`flex items-center gap-2 mb-1 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                              {msg.role === "assistant" && (
+                                <span className="w-5 h-5 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-[9px] font-bold text-white">N</span>
+                              )}
+                              <span className="text-[9px] font-mono text-slate-600 uppercase">
+                                {msg.role === "user" ? "You" : "Nexovue AI"}
+                              </span>
+                              {msg.role === "user" && (
+                                <span className="w-5 h-5 rounded-full bg-slate-700 flex items-center justify-center text-[9px] font-bold text-slate-300">U</span>
+                              )}
+                            </div>
+
+                            {/* Message Content */}
+                            <div className={`rounded-xl p-4 text-xs leading-relaxed ${
+                              msg.role === "user"
+                                ? "bg-cyan-500/15 text-cyan-100 border border-cyan-500/20"
+                                : "bg-slate-900/80 text-slate-200 border border-white/5"
+                            }`}>
+                              {msg.role === "assistant" ? (
+                                <div
+                                  className="prose prose-sm prose-invert prose-p:text-slate-300 prose-headings:text-white prose-li:text-slate-300 prose-a:text-cyan-400 prose-strong:text-white max-w-none space-y-2"
+                                  dangerouslySetInnerHTML={{
+                                    __html: msg.content
+                                      .replace(/### (.*)/g, '<h4 class="mt-3 mb-1.5 font-bold text-cyan-300 text-[11px] uppercase tracking-wider">$1</h4>')
+                                      .replace(/## (.*)/g, '<h3 class="mt-4 mb-1.5 font-bold text-white text-xs">$1</h3>')
+                                      .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
+                                      .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 bg-slate-800 text-cyan-300 rounded text-[10px]">$1</code>')
+                                      .replace(/\[Event #(\d+)\]/g, '<span class="px-1.5 py-0.5 bg-purple-500/20 text-purple-300 rounded text-[9px] font-mono border border-purple-500/20">📎 Event #$1</span>')
+                                      .replace(/\[Signal #(\d+)\]/g, '<span class="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 rounded text-[9px] font-mono border border-amber-500/20">⚡ Signal #$1</span>')
+                                      .replace(/- (.*)/g, '<li class="ml-3 list-disc marker:text-cyan-500/40 mb-0.5">$1</li>')
+                                      .replace(/\n/g, '<br />')
+                                  }}
+                                />
+                              ) : (
+                                <span>{msg.content}</span>
+                              )}
+                            </div>
+
+                            {/* Context Badges (for AI responses) */}
+                            {msg.role === "assistant" && msg.context && (
+                              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                {msg.context.events_used > 0 && (
+                                  <span className="px-1.5 py-0.5 text-[8px] font-mono bg-purple-500/10 text-purple-400 rounded border border-purple-500/15">
+                                    📎 {msg.context.events_used} events referenced
+                                  </span>
+                                )}
+                                {msg.context.signals_used > 0 && (
+                                  <span className="px-1.5 py-0.5 text-[8px] font-mono bg-amber-500/10 text-amber-400 rounded border border-amber-500/15">
+                                    ⚡ {msg.context.signals_used} signals
+                                  </span>
+                                )}
+                                {msg.context.macro_indicators > 0 && (
+                                  <span className="px-1.5 py-0.5 text-[8px] font-mono bg-emerald-500/10 text-emerald-400 rounded border border-emerald-500/15">
+                                    📊 {msg.context.macro_indicators} macro indicators
+                                  </span>
+                                )}
+                                {msg.elapsed_ms && (
+                                  <span className="px-1.5 py-0.5 text-[8px] font-mono text-slate-600">
+                                    {(msg.elapsed_ms / 1000).toFixed(1)}s
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Typing indicator */}
+                      {chatLoading && (
+                        <div className="flex justify-start">
+                          <div className="mr-8">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="w-5 h-5 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-[9px] font-bold text-white">N</span>
+                              <span className="text-[9px] font-mono text-slate-600 uppercase">Nexovue AI</span>
+                            </div>
+                            <div className="rounded-xl p-4 bg-slate-900/80 border border-white/5">
+                              <div className="flex items-center gap-2">
+                                <div className="flex gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "0ms" }}></span>
+                                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "150ms" }}></span>
+                                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "300ms" }}></span>
+                                </div>
+                                <span className="text-[10px] text-slate-500 font-mono">Searching your data & reasoning...</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* Chat Input */}
+                <div className="pt-3 border-t border-white/5">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      sendChat();
+                    }}
+                    className="flex items-end gap-2"
+                  >
+                    <div className="flex-1 relative">
+                      <textarea
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            sendChat();
+                          }
+                        }}
+                        placeholder="Ask about markets, prices, patterns, risks..."
+                        rows={1}
+                        className="w-full bg-slate-900/80 border border-white/10 focus:border-cyan-500/50 rounded-xl px-4 py-3 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none resize-none"
+                        disabled={chatLoading}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={!chatInput.trim() || chatLoading}
+                      className="px-4 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold rounded-xl transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+                    >
+                      {chatLoading ? (
+                        <>
+                          <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                          Thinking
+                        </>
+                      ) : (
+                        <>Send</>
+                      )}
+                    </button>
+                  </form>
+                  <p className="text-[9px] text-slate-600 mt-1.5 font-mono text-center">
+                    Powered by DeepSeek + your live Nexovue intelligence database · Press Enter to send
+                  </p>
+                </div>
               </div>
             )}
 
