@@ -508,6 +508,7 @@ async function upsertEvents(
 // ---------------------------------------------------------------------------
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
