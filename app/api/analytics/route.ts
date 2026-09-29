@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 
 export interface AnalyticsData {
   elapsed_ms: number;

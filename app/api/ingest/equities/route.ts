@@ -301,7 +301,7 @@ function generateQuoteEvents(
 ): { events: RawEvent[]; summary: Record<string, unknown> } {
   const events: RawEvent[] = [];
   const now = new Date().toISOString();
-  const dateKey = now.slice(0, 10);
+  const dateKey = now.slice(0, 13); // hourly slots "YYYY-MM-DDTHH"
 
   const summary: Record<string, unknown> = {
     instruments_fetched: 0,

@@ -175,7 +175,9 @@ function detectMarketEvents(
 ): RawEvent[] {
   const events: RawEvent[] = [];
   const now = new Date().toISOString();
-  const dateKey = now.split("T")[0];
+  // Use hourly slots so market events can be captured multiple times per day
+  // e.g., "2026-09-29T14" instead of just "2026-09-29"
+  const dateKey = now.slice(0, 13); // "YYYY-MM-DDTHH"
 
   for (const t of tickers) {
     if (!t.mark_price) continue;

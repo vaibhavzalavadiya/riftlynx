@@ -274,7 +274,7 @@ function detectMetalEvents(
 ): RawEvent[] {
   const events: RawEvent[] = [];
   const now = new Date().toISOString();
-  const dateKey = now.split("T")[0];
+  const dateKey = now.slice(0, 13); // hourly slots "YYYY-MM-DDTHH"
 
   const goldUsd = usdPrices.get("XAU")?.price;
   const silverUsd = usdPrices.get("XAG")?.price;
