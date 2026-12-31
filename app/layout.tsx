@@ -13,7 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nexovue — AI Finance Intelligence Engine",
+  title: "Nexovue · Quant Intelligence",
+  icons: { icon: "/nexovue.svg" },
   description:
     "Cross-sector AI intelligence platform. Ingest global market data, discover hidden correlations between Crypto, Equities, Macro & Commodities using vector embeddings and LLM reasoning.",
   keywords: ["finance", "AI", "trading signals", "crypto", "equities", "macro", "intelligence"],

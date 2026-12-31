@@ -1,3 +1,4 @@
+import { deltaPublic, fundingLabel, TRACKED_SYMBOLS } from "@/lib/delta";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -64,29 +65,12 @@ interface RawEvent {
 // Config
 // ---------------------------------------------------------------------------
 
-const DELTA_BASE =
-  process.env.DELTA_BASE_URL || "https://api.india.delta.exchange";
-
-/** Major crypto perpetuals to track */
-const TRACKED_SYMBOLS = [
-  "BTCUSD",
-  "ETHUSD",
-  "SOLUSD",
-  "XRPUSD",
-  "DOGEUSD",
-  "SUIUSD",
-  "ADAUSD",
-  "LINKUSD",
-  "AVAXUSD",
-  "DOTUSD",
-];
-
 /** Thresholds for detecting significant market events */
 const THRESHOLDS = {
   VOLUME_SPIKE_MULTIPLIER: 2.0, // 2x previous volume
   PRICE_MOVE_PCT: 3.0, // ±3% move
   OI_CHANGE_PCT: 15.0, // ±15% OI change
-  FUNDING_RATE_EXTREME: 0.001, // abs > 0.1%
+  FUNDING_RATE_EXTREME: 0.1, // percentage points per funding interval
 };
 
 /** Top real-time crypto news RSS feeds */
@@ -104,20 +88,8 @@ const RSS_FEEDS = [
 // ---------------------------------------------------------------------------
 
 async function fetchDeltaTickers(): Promise<DeltaTicker[]> {
-  const url = `${DELTA_BASE}/v2/tickers`;
-  const res = await fetch(url, { cache: "no-store" });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Delta Exchange API error (${res.status}): ${text}`);
-  }
-
-  const json = await res.json();
-  if (!json.success || !Array.isArray(json.result)) {
-    throw new Error(`Delta Exchange API: unexpected response shape`);
-  }
-
-  return json.result.filter((t: DeltaTicker) =>
+  const tickers = await deltaPublic<DeltaTicker>("/v2/tickers");
+  return tickers.filter((t) =>
     TRACKED_SYMBOLS.includes(t.symbol)
   );
 }
@@ -261,7 +233,7 @@ function detectMarketEvents(
           source: "delta_exchange",
           category: "crypto",
           headline: `${emoji} ${ticker} OI ${direction}: ${oiChangePct > 0 ? "+" : ""}${oiChangePct.toFixed(1)}% ($${Math.round(prev.oi_usd).toLocaleString()} → $${Math.round(oiUsd).toLocaleString()})`,
-          body: `Open Interest changed significantly. Price: $${price.toLocaleString()} (${change24h > 0 ? "+" : ""}${change24h.toFixed(2)}%) | Funding Rate: ${fundingRate !== null ? (fundingRate * 100).toFixed(4) + "%" : "N/A"}`,
+          body: `Open Interest changed significantly. Price: $${price.toLocaleString()} (${change24h > 0 ? "+" : ""}${change24h.toFixed(2)}%) | Funding Rate: ${fundingLabel(fundingRate)}`,
           url: null,
           external_id: `delta:oi_change:${t.symbol}:${dateKey}`,
           meta: {
@@ -280,14 +252,14 @@ function detectMarketEvents(
       fundingRate !== null &&
       Math.abs(fundingRate) >= THRESHOLDS.FUNDING_RATE_EXTREME
     ) {
-      const bias = fundingRate > 0 ? "bullish (longs pay shorts)" : "bearish (shorts pay longs)";
+      const bias = fundingRate > 0 ? "longs pay shorts" : "shorts pay longs";
       const emoji = fundingRate > 0 ? "🟢" : "🔴";
 
       events.push({
         source: "delta_exchange",
         category: "crypto",
-        headline: `${emoji} ${ticker} Funding Rate Extreme: ${(fundingRate * 100).toFixed(4)}% — ${bias}`,
-        body: `Price: $${price.toLocaleString()} (${change24h > 0 ? "+" : ""}${change24h.toFixed(2)}%) | OI: $${Math.round(oiUsd).toLocaleString()} | High probability of mean-reversion squeeze`,
+        headline: `${emoji} ${ticker} Funding Rate Extreme: ${fundingLabel(fundingRate)} — ${bias}`,
+        body: `Price: $${price.toLocaleString()} (${change24h > 0 ? "+" : ""}${change24h.toFixed(2)}%) | OI: $${Math.round(oiUsd).toLocaleString()}`,
         url: null,
         external_id: `delta:funding:${t.symbol}:${dateKey}`,
         meta: {
@@ -305,7 +277,7 @@ function detectMarketEvents(
         source: "delta_exchange",
         category: "crypto",
         headline: `${ticker} Baseline: $${price.toLocaleString()} (${change24h > 0 ? "+" : ""}${change24h.toFixed(2)}%)`,
-        body: `Vol: ${t.volume.toLocaleString()} contracts ($${Math.round(t.turnover_usd).toLocaleString()}) | OI: $${Math.round(oiUsd).toLocaleString()} | Funding: ${fundingRate !== null ? (fundingRate * 100).toFixed(4) + "%" : "N/A"}`,
+        body: `Vol: ${t.volume.toLocaleString()} contracts ($${Math.round(t.turnover_usd).toLocaleString()}) | OI: $${Math.round(oiUsd).toLocaleString()} | Funding: ${fundingLabel(fundingRate)}`,
         url: null,
         external_id: `delta:baseline:${t.symbol}:${dateKey}`,
         meta: { ...baseMeta, event_type: "baseline" },

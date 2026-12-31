@@ -4,12 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "concurrently \"next dev\" \"node scripts/vps-runner.js\"",
+    "dev:research": "next dev --hostname 127.0.0.1",
+    "test:research": "node --experimental-strip-types --test scripts/delta.test.mjs scripts/volume-scanner.test.mjs scripts/research.test.mjs scripts/market-flow.test.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",
+    "lucide-react": "^1.98.0",
     "next": "16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8"

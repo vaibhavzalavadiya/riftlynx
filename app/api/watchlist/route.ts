@@ -12,6 +12,13 @@ export async function GET() {
       .select("id, ticker, name, alert_threshold, sector, notes, added_at")
       .order("added_at", { ascending: true });
 
+    // Some installations predate the optional alert and note columns.
+    if (error?.code === "42703") {
+      const basic = await supabaseAdmin.from("user_watchlist").select("ticker, name").order("ticker");
+      if (basic.error) throw basic.error;
+      return Response.json({ watchlist: basic.data });
+    }
+
     if (error) {
       return Response.json({ error: error.message }, { status: 500 });
     }
@@ -42,13 +49,13 @@ export async function POST(request: NextRequest) {
         {
           ticker: ticker.toUpperCase(),
           name: name || ticker.toUpperCase(),
-          sector: sector || "other",
-          alert_threshold: alert_threshold ?? 3.0,
-          notes: notes || null,
+          ...(sector !== undefined && { sector }),
+          ...(alert_threshold !== undefined && { alert_threshold }),
+          ...(notes !== undefined && { notes }),
         },
         { onConflict: "ticker" }
       )
-      .select()
+      .select("ticker, name")
       .single();
 
     if (error) {

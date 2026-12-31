@@ -274,6 +274,33 @@ async function runNarratives() {
   }
 }
 
+function scheduleDeltaPoll(path) {
+  if (!process.env.CRON_SECRET) {
+    log(path + " disabled: missing worker CRON_SECRET");
+    return;
+  }
+  let running = false;
+  async function poll() {
+    if (running) return;
+    running = true;
+    try {
+      const { status, data } = await fetchEndpoint(path, "POST");
+      if (path === "/api/ingest/volume-scanner") {
+        log(`Volume scan HTTP ${status}: ${JSON.stringify(data)}`);
+        return;
+      }
+      log(data?.ok ? `Delta: ${data.monitored} crypto, promoted ${data.promoted.join(",")}, ${data.results.length} series, history ${JSON.stringify(data.history)}`
+        : `Delta candles warning HTTP ${status}: ${JSON.stringify(data)}`);
+    } catch (err) {
+      log(path + " failed: " + err.message);
+    } finally {
+      running = false;
+    }
+  }
+  poll();
+  setInterval(poll, INGEST_INTERVAL_MS);
+}
+
 async function main() {
   log("🚀 Nexovue Autonomous 24/7 Engine Started");
   log(`   Target Server: ${BASE_URL}`);
@@ -282,6 +309,8 @@ async function main() {
   log(`   Connection Interval: every ${CONNECT_INTERVAL_MS / 60000} min`);
 
   await waitForServerReady();
+  if (process.env.DELTA_CANDLES_ENABLED === "true") scheduleDeltaPoll("/api/ingest/delta-candles");
+  if (process.env.DELTA_VOLUME_SCANNER_ENABLED === "true") scheduleDeltaPoll("/api/ingest/volume-scanner");
 
   // Initial immediate run on boot
   log("▶️ Running initial startup cycle...");
