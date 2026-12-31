@@ -1,4 +1,4 @@
 @echo off
 setlocal EnableDelayedExpansion
-if not defined RIFTOWL_VPS_PASSWORD exit /b 1
-echo(!RIFTOWL_VPS_PASSWORD!
+if not defined RIFTLYNX_VPS_PASSWORD exit /b 1
+echo(!RIFTLYNX_VPS_PASSWORD!

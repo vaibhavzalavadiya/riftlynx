@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { brand } from "@/lib/brand";
 import type { Market } from "@/lib/research";
 import { AssetIcon, names, price, type Navigate } from "./common";
 
@@ -234,9 +235,9 @@ export function Shell({
       {drawer && <button className="shade" aria-hidden tabIndex={-1} onClick={() => open(false)} />}
       <aside className="rail" id="workspace-navigation">
         <div className="rail-top">
-          <button className="brand" onClick={() => navigate("overview")} aria-label="Riftowl home">
+          <button className="brand" onClick={() => navigate("overview")} aria-label={brand.name + " home"}>
             <span className="logo" />
-            <span>Riftowl</span>
+            <span className="wordmark">{brand.name}</span>
           </button>
           {drawer && (
             <button ref={dismiss} className="icon" aria-label="Close navigation" onClick={() => open(false)}>
@@ -300,7 +301,10 @@ export function Shell({
           >
             <Menu />
           </button>
-          <h1>{title}</h1>
+          <div className="page-title">
+            <span aria-hidden="true" className="mobile-brand"><span className="logo" aria-hidden />{brand.name}</span>
+            <h1>{title}</h1>
+          </div>
           <button className="search-trigger" onClick={() => find(true)} aria-label="Search markets or pages">
             <Search size={16} />
             <span>Search markets, news…</span>

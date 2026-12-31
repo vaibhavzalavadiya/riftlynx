@@ -1,4 +1,9 @@
-# Riftowl VPS Deployment Guide
+# Riftlynx VPS Deployment Guide
+
+This guide covers the optional legacy VPS setup. Local research does not require
+a VPS. The scripts use the `RIFTLYNX_VPS_PASSWORD` process environment variable.
+Keep it outside version control. The PM2 names are `riftlynx-web` and
+`riftlynx-worker`. Existing hosts are not renamed automatically.
 
 This guide explains how to update your live VPS with new code whenever you make changes and push them to GitHub.
 

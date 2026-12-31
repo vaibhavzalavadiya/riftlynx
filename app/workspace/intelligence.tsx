@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, BellRing, Newspaper, Send, Sparkles } from "l
 import { useEffect, useRef, useState } from "react";
 import { compact, date, type Navigate, Pending, pretty, submit, tone, useResource } from "./common";
 import type { GainerStock, Narrative, RawEvent } from "./types";
+import { brand } from "@/lib/brand";
 import { signed } from "../research/chart";
 
 const sectors: Record<string, string> = {
@@ -366,7 +367,7 @@ export function Chat() {
       <div className="panel-head">
         <h2>
           <Sparkles />
-          Research assistant
+          {brand.name} AI
         </h2>
         <button
           className="action"
@@ -382,7 +383,7 @@ export function Chat() {
       </div>
       {!history.length && (
         <div className="prompts">
-          <Sparkles size={36} />
+          <span className="logo" aria-hidden />
           <h2>What would you like to explore?</h2>
           <p className="muted">Ask about stored news, signals and macro indicators.</p>
           {[

@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: brand.description,
   applicationName: brand.name,
   appleWebApp: { capable: true, title: brand.name, statusBarStyle: "black" },
-  icons: { icon: { url: "/riftowl.svg", type: "image/svg+xml", sizes: "any" } },
+  icons: { icon: { url: "/riftlynx.svg", type: "image/svg+xml", sizes: "any" } },
   openGraph: {
     title: brand.title,
     siteName: brand.name,

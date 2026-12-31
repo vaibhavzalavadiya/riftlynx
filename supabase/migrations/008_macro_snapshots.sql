@@ -1,5 +1,5 @@
 -- ============================================================================
--- Riftowl: Macro Snapshots Table
+-- Riftlynx: Macro Snapshots Table
 -- Tracks time-series macro-economic data (FRED, forex, global indices, etc.)
 -- ============================================================================
 

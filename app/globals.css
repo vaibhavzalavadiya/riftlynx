@@ -65,7 +65,7 @@ input[type=checkbox] {accent-color:#af90ff}
 .switch button[aria-pressed=true] {background:#1e303d;color:var(--mint)}
 .switch svg {width:16px;height:16px}
 .tag,.instrument small {border:1px solid #293649;border-radius:5px;color:#a8b9cc;background:#172230;font-size:11px;font-weight:500;padding:2px 7px}
-.logo {display:inline-block;background:url(/riftowl.svg) no-repeat center / contain;width:33px;height:33px;flex:none}
+.logo {display:inline-block;background:url(/riftlynx.svg) no-repeat center / contain;width:37px;height:37px;flex:none}
 .boot,.empty {min-height:155px;color:var(--dim);padding:24px;text-align:center;flex-wrap:wrap}
 .boot {min-height:100svh;color:var(--text);font-size:22px;font-weight:600}
 .boot small {margin-left:10px;font-weight:400}
@@ -83,6 +83,10 @@ input[type=checkbox] {accent-color:#af90ff}
 }
 .brand {height:var(--top);flex:none;justify-content:flex-start;font-weight:680;font-size:23px;letter-spacing:-1px;padding:0 9px}
 .rail-top {display:flex;align-items:center;justify-content:space-between}
+.wordmark {font-size:24px;letter-spacing:-1px;font-weight:680;line-height:1.15}
+.page-title {margin-right:auto;min-width:0}
+.mobile-brand {display:none}
+.prompts .logo {width:58px;height:58px}
 .nav-caption {text-transform:uppercase;font-weight:600;letter-spacing:1.45px;color:#8090a7;font-size:10px;margin:26px 13px 10px}
 .rail nav button,.rail-end button,.lock {width:100%;justify-content:flex-start;padding:0 13px;gap:12px;color:#a8b6c9;height:40px;border-radius:8px;margin-bottom:3px;font-size:14px;font-weight:500}
 .rail svg {width:18px;height:18px}
@@ -115,6 +119,7 @@ kbd {font:11px var(--font-geist-sans),sans-serif;margin-left:auto;border:1px sol
   .mini {--rail:72px}
   .mini .nav-caption,.mini .rail :is(button,.lock)>span:not(.logo),.mini .rail .dot {display:none}
   .mini .rail button,.mini .lock {justify-content:center;padding-inline:0}
+  .mini .rail-top {justify-content:center}
   .mini nav>div {margin-top:21px}
   .mini .fold {transform:rotate(180deg)}
 }
@@ -340,6 +345,9 @@ details[open] summary {margin-bottom:5px}
   .rail-end {padding-top:10px}
   .shade {display:block;position:fixed;inset:0;background:#01060fc9;z-index:4}
   .topbar .menu {display:flex;margin-left:-7px}
+  .mobile-brand {display:flex;gap:4px;align-items:center;margin:0 0 2px 1px;font-size:12px;line-height:1.1;font-weight:650;color:var(--mint)}
+  .mobile-brand .logo {width:16px;height:16px}
+  .page-title h1 {font-size:18px;letter-spacing:-.4px}
   .fold {display:none}
   .topbar {position:sticky;top:0;z-index:3}
   .search-trigger {white-space:nowrap;min-width:248px}

@@ -1,44 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Riftlynx
 
-## Getting Started
+Riftlynx is a market research terminal for crypto and commodity perpetuals.
+It combines closed price charts, order flow, market news and strategy research.
+**Live trading is disabled.** The terminal does not place orders.
 
-For the **Riftowl research workspace**, open [Market overview](http://localhost:3000/)
-on an existing development server. To run only the web app on loopback, use
-`npm run dev:research`. The regular `dev` command also launches the ingestion worker.
-See [market research](RESEARCH.md) for data sources, interpretation and limits.
+## Local preview
 
-First, run the development server:
+Run `npm ci` on a fresh checkout and then `npm run dev:research`. Open
+[Market overview](http://localhost:3000/) in your browser. The preview uses
+public market data. The regular `npm run dev` command also starts the ingestion
+worker and can write to the configured database.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+See [Research](RESEARCH.md) for data sources, interpretation, other views and
+limitations. Run `npm run test:research` for offline fixtures and
+`npm run build` to check the production build.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Set `RIFTLYNX_KRAKEN_ENABLED=true` to opt into Kraken comparisons in production.
+- Set `RIFTLYNX_SITE_URL` to the public HTTPS origin to include it in OpenRouter
+  attribution. Without this optional setting the client sends the app name only.
+- Configure `CRON_SECRET` on the server and worker for authenticated jobs.
+  The worker uses the configured value without a built-in fallback.
+- The optional legacy VPS helpers read `RIFTLYNX_VPS_PASSWORD` from the calling
+  process. Do not put server passwords in the repo or the frontend configuration.
+  Their default remote directory is `/root/riftlynx` and PM2 names are
+  `riftlynx-web` and `riftlynx-worker`. These scripts do not run during preview.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The product identity is in `lib/brand.ts`. The icon source is
+[`public/riftlynx.svg`](public/riftlynx.svg). The app includes browser, Apple
+and Android icons and a web app manifest.
 
 ## Delta India candle collection
 

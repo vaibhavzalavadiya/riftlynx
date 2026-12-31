@@ -1,5 +1,5 @@
 -- ============================================================================
--- Riftowl: User Watchlist Table
+-- Riftlynx: User Watchlist Table
 -- Configurable personal watchlist with alert thresholds
 -- ============================================================================
 

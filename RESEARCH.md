@@ -1,4 +1,4 @@
-# Riftowl market research
+# Riftlynx market research
 
 ## Open the terminal
 
@@ -68,7 +68,7 @@ streams only the selected instrument.
 The existing Delta ingestion worker has separate storage and scheduling.
 
 Kraken comparisons are enabled in development. To opt in for a production
-build, set `RIFTOWL_KRAKEN_ENABLED=true` on the server. Delta data is
+build, set `RIFTLYNX_KRAKEN_ENABLED=true` on the server. Delta data is
 enabled on the home page in both modes. Public endpoint access alone does not establish
 redistribution rights. [Kraken's API usage notice](https://docs-legacy.kraken.com/api/docs/guides/global-intro/)
 calls for prior permission for some uses including non-personal commercial use.

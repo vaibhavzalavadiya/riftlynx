@@ -60,11 +60,11 @@ export function useResource<T>(url: string | null, every = 60000) {
     const timer = setInterval(() => {
       if (!document.hidden) void run(url);
     }, every);
-    window.addEventListener("riftowl:refresh", reload);
+    window.addEventListener("riftlynx:refresh", reload);
     return () => {
       controller.abort();
       clearInterval(timer);
-      window.removeEventListener("riftowl:refresh", reload);
+      window.removeEventListener("riftlynx:refresh", reload);
     };
   }, [url, every, reload, version]);
   const current = record?.url === url ? record : null;

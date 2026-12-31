@@ -1,10 +1,10 @@
 module.exports = {
   apps: [
     {
-      name: "riftowl-web",
+      name: "riftlynx-web",
       script: "npm",
       args: "start",
-      cwd: "/root/riftowl",
+      cwd: "/root/riftlynx",
       instances: 1,
       autorestart: true,
       watch: false,
@@ -15,9 +15,9 @@ module.exports = {
       },
     },
     {
-      name: "riftowl-worker",
+      name: "riftlynx-worker",
       script: "scripts/vps-runner.js",
-      cwd: "/root/riftowl",
+      cwd: "/root/riftlynx",
       instances: 1,
       autorestart: true,
       watch: false,

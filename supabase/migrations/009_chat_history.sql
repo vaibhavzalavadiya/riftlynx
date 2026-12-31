@@ -1,5 +1,5 @@
 -- ============================================================================
--- Riftowl: Chat History Table
+-- Riftlynx: Chat History Table
 -- Stores conversational queries against the knowledge base
 -- ============================================================================
 

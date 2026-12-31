@@ -1,5 +1,5 @@
 -- ============================================================================
--- Riftowl: Complete Schema Migration (Steps 3, 4, 5, 7)
+-- Riftlynx: Complete Schema Migration (Steps 3, 4, 5, 7)
 -- Run this in Supabase SQL Editor
 -- ============================================================================
 

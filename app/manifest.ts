@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: brand.background,
     theme_color: brand.background,
     icons: [
-      { src: "/riftowl-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/riftowl-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/riftlynx-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/riftlynx-512.png", sizes: "512x512", type: "image/png" },
     ],
   };
 }

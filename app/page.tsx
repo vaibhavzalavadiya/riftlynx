@@ -11,7 +11,7 @@ export default async function Home({
   const { interval, asset } = await searchParams;
   const resolution = interval === "1h" || interval === "4h" ? interval : "15m";
   const symbol = researchSymbols.find((s) => s === asset + "USD") ?? researchSymbols[0];
-  const spot = process.env.NODE_ENV === "development" || process.env.RIFTOWL_KRAKEN_ENABLED === "true";
+  const spot = process.env.NODE_ENV === "development" || process.env.RIFTLYNX_KRAKEN_ENABLED === "true";
   const [snapshot, flow] = await Promise.all([
     researchMarkets(fetchBars, fetch, undefined, resolution, spot),
     readFlow(symbol, deltaDetail),

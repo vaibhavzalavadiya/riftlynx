@@ -1,5 +1,5 @@
 /**
- * Riftowl 24/7 Autonomous Pipeline Runner
+ * Riftlynx 24/7 Autonomous Pipeline Runner
  * Runs under PM2 on the Ubuntu VPS.
  * Periodically triggers ingestion, enrichment, embedding, and market connection engines.
  */
@@ -26,7 +26,7 @@ function fetchEndpoint(path, method = "GET") {
       method: method,
       headers: {
         ...(CRON_SECRET ? { Authorization: `Bearer ${CRON_SECRET}` } : {}),
-        "User-Agent": "Riftowl-Daemon/1.0",
+        "User-Agent": "Riftlynx-Daemon/1.0",
       },
       timeout: 120000, // 2-minute timeout for LLM calls
     };
@@ -55,12 +55,12 @@ function fetchEndpoint(path, method = "GET") {
 }
 
 async function waitForServerReady() {
-  log("⏳ Waiting for Riftowl web server to become ready on " + BASE_URL + "...");
+  log("⏳ Waiting for Riftlynx web server to become ready on " + BASE_URL + "...");
   while (true) {
     try {
       const res = await fetchEndpoint("/");
       if (res.status === 200 || res.status === 304) {
-        log("✅ Riftowl web server is UP and responding.");
+        log("✅ Riftlynx web server is UP and responding.");
         return;
       }
     } catch (e) {
@@ -302,7 +302,7 @@ function scheduleDeltaPoll(path) {
 }
 
 async function main() {
-  log("🚀 Riftowl Autonomous 24/7 Engine Started");
+  log("🚀 Riftlynx Autonomous 24/7 Engine Started");
   log(`   Target Server: ${BASE_URL}`);
   log(`   Ingestion Interval: every ${INGEST_INTERVAL_MS / 60000} min`);
   log(`   Enrichment Interval: every ${ENRICH_INTERVAL_MS / 60000} min`);

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Riftlynx">
+  <defs>
+    <linearGradient id="fur" x1=".18" y1="0" x2=".74" y2="1">
+      <stop stop-color="#97ffe2"/>
+      <stop offset=".48" stop-color="#41e4be"/>
+      <stop offset="1" stop-color="#0aa8ac"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fur)" d="m5 2 8 8-1-6 13 12 7-2 7 2L52 4l-1 6 8-8-3 25 6 9-7-1 5 10-10-3 1 8-19 11-19-11 1-8-10 3 5-10-7 1 6-9Z"/>
+  <path fill="#0a1c26" d="m12 15 9 7-7 2Zm40 0-9 7 7 2ZM10 27l14 2 8 8 8-8 14-2-8 11-6 1-4 7 8-2-12 12-12-12 8 2-4-7-6-1Z"/>
+  <path fill="#bcffec" d="m18 31 6 2 3 4-6-2Zm28 0-6 2-3 4 6-2Z"/>
+  <path fill="#37dfbe" d="M28 44h8l-4 4z"/>
+  <path fill="#0a1c26" d="m26 17 6 8 6-8-6-2z"/>
+</svg>
