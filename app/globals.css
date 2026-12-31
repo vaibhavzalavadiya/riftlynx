@@ -65,7 +65,7 @@ input[type=checkbox] {accent-color:#af90ff}
 .switch button[aria-pressed=true] {background:#1e303d;color:var(--mint)}
 .switch svg {width:16px;height:16px}
 .tag,.instrument small {border:1px solid #293649;border-radius:5px;color:#a8b9cc;background:#172230;font-size:11px;font-weight:500;padding:2px 7px}
-.logo {display:inline-block;background:url(/nexovue.svg) no-repeat center / contain;width:33px;height:33px;flex:none}
+.logo {display:inline-block;background:url(/riftowl.svg) no-repeat center / contain;width:33px;height:33px;flex:none}
 .boot,.empty {min-height:155px;color:var(--dim);padding:24px;text-align:center;flex-wrap:wrap}
 .boot {min-height:100svh;color:var(--text);font-size:22px;font-weight:600}
 .boot small {margin-left:10px;font-weight:400}

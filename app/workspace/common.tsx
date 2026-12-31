@@ -60,11 +60,11 @@ export function useResource<T>(url: string | null, every = 60000) {
     const timer = setInterval(() => {
       if (!document.hidden) void run(url);
     }, every);
-    window.addEventListener("nexo-refresh", reload);
+    window.addEventListener("riftowl:refresh", reload);
     return () => {
       controller.abort();
       clearInterval(timer);
-      window.removeEventListener("nexo-refresh", reload);
+      window.removeEventListener("riftowl:refresh", reload);
     };
   }, [url, every, reload, version]);
   const current = record?.url === url ? record : null;

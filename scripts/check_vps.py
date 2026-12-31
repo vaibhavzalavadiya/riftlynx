@@ -1,10 +1,11 @@
+import os
 import paramiko
 import sys
 
 VPS_HOST = "152.228.227.85"
 VPS_PORT = 20057
 VPS_USER = "root"
-VPS_PASS = "lwjNcR_pUh8USXDI"
+VPS_PASS = os.environ["RIFTOWL_VPS_PASSWORD"]
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -17,7 +18,7 @@ stdin, stdout, stderr = ssh.exec_command("pm2 status")
 print(stdout.read().decode())
 
 print("\n--- PM2 WORKER LOGS ---")
-stdin, stdout, stderr = ssh.exec_command("pm2 logs Nexovue-worker --lines 20 --nostream")
+stdin, stdout, stderr = ssh.exec_command("pm2 logs riftowl-worker --lines 20 --nostream")
 print(stdout.read().decode())
 
 ssh.close()

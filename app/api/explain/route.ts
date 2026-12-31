@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ── 6. Call LLM ──
-    const SYSTEM_PROMPT = `You are Nexovue AI — a finance intelligence engine. The user clicked "Why?" on a specific market event. Your job is to explain:
+    const SYSTEM_PROMPT = `You are Riftowl AI — a finance intelligence engine. The user clicked "Why?" on a specific market event. Your job is to explain:
 
 1. WHY this event matters for asset prices (the causal chain)
 2. HOW it connects to other recent events or patterns

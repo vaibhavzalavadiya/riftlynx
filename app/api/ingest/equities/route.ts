@@ -260,7 +260,7 @@ async function fetchEquityRSSNews(): Promise<RawEvent[]> {
         cache: "no-store",
         signal: controller.signal,
         headers: {
-          "User-Agent": "Nexovue/1.0 (Finance Intelligence Bot)",
+          "User-Agent": "Riftowl/1.0 (Finance Intelligence Bot)",
           Accept: "application/rss+xml, application/xml, text/xml",
         },
       });

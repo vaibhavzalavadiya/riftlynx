@@ -10,7 +10,7 @@ export const maxDuration = 60;
 // System prompt for the AI Brain
 // ---------------------------------------------------------------------------
 
-const CHAT_SYSTEM_PROMPT = `You are Nexovue AI — a finance intelligence assistant embedded inside a personal market research platform.
+const CHAT_SYSTEM_PROMPT = `You are Riftowl AI — a finance intelligence assistant embedded inside a personal market research platform.
 
 The user's platform ingests real-time news, prices, and macro data across: Crypto, Commodities (crude oil, natural gas), Precious Metals (gold, silver), Indian Equities (NSE), Global Macro (FRED rates, forex, VIX, global indices), and India Economy.
 

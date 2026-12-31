@@ -1,5 +1,5 @@
 -- ============================================================================
--- Nexovue: Macro Snapshots Table
+-- Riftowl: Macro Snapshots Table
 -- Tracks time-series macro-economic data (FRED, forex, global indices, etc.)
 -- ============================================================================
 

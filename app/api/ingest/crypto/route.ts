@@ -417,7 +417,7 @@ async function fetchRSSNews(): Promise<RawEvent[]> {
         cache: "no-store",
         signal: controller.signal,
         headers: {
-          "User-Agent": "Nexovue/1.0 (Market Intelligence Bot)",
+          "User-Agent": "Riftowl/1.0 (Market Intelligence Bot)",
           Accept: "application/rss+xml, application/xml, text/xml",
         },
       });

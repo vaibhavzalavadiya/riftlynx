@@ -1,9 +1,9 @@
-# Nexovue: Project Knowledge Base & AI Handoff Document
+# Riftowl: Project Knowledge Base & AI Handoff Document
 
-This document serves as the core reference for the **Nexovue** project. If you are a new AI agent or developer joining the project, read this file to understand the architecture, tech stack, and current state of the platform.
+This document serves as the core reference for the **Riftowl** project. If you are a new AI agent or developer joining the project, read this file to understand the architecture, tech stack, and current state of the platform.
 
 ## 🎯 Project Overview
-**Nexovue** is a "Personal AI Brain" and comprehensive Finance Intelligence Platform. It continuously ingests global market data (Crypto, Equities, Macro-economics), uses LLMs to enrich and analyze that data, finds hidden cross-sector correlations via vector embeddings, and provides a natural language chat interface to query the intelligence.
+**Riftowl** is a "Personal AI Brain" and comprehensive Finance Intelligence Platform. It continuously ingests global market data (Crypto, Equities, Macro-economics), uses LLMs to enrich and analyze that data, finds hidden cross-sector correlations via vector embeddings, and provides a natural language chat interface to query the intelligence.
 
 ## 🛠️ Tech Stack
 - **Frontend**: Next.js 14 (App Router), React, TailwindCSS, TypeScript.
@@ -53,4 +53,4 @@ This document serves as the core reference for the **Nexovue** project. If you a
 - The platform is fully functional. The `vps-runner.js` script must be running in the background to keep the database updated with live data.
 
 ---
-*Note to AI: When assisting the user with Nexovue, always assume the architecture described above is active. Ensure any new features respect the Supabase pgvector schema and the OpenRouter/DeepSeek integration patterns.*
+*Note to AI: When assisting the user with Riftowl, always assume the architecture described above is active. Ensure any new features respect the Supabase pgvector schema and the OpenRouter/DeepSeek integration patterns.*

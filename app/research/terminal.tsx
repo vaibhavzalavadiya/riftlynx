@@ -61,7 +61,7 @@ export default function Terminal({
     };
   }, [markets, end, step, router]);
   const refresh = () => {
-    window.dispatchEvent(new Event("nexo-refresh"));
+    window.dispatchEvent(new Event("riftowl:refresh"));
     start(() => router.refresh());
   };
   const chart = <Chart key={m.asset} market={m} resolution={resolution} change={change} pending={pending} />;

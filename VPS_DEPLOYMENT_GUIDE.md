@@ -1,4 +1,4 @@
-# Nexovue VPS Deployment Guide
+# Riftowl VPS Deployment Guide
 
 This guide explains how to update your live VPS with new code whenever you make changes and push them to GitHub.
 

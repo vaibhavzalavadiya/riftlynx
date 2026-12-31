@@ -11,10 +11,10 @@ if sys.platform == "win32":
 VPS_HOST = "152.228.227.85"
 VPS_PORT = 20057
 VPS_USER = "root"
-VPS_PASS = "lwjNcR_pUh8USXDI"
-REMOTE_DIR = "/root/Nexovue"
-LOCAL_DIR = r"C:\Projects\Nexovue"
-TAR_PATH = os.path.join(LOCAL_DIR, "Nexovue-deploy.tar.gz")
+VPS_PASS = os.environ["RIFTOWL_VPS_PASSWORD"]
+REMOTE_DIR = "/root/riftowl"
+LOCAL_DIR = r"C:\Projects\riftowl"
+TAR_PATH = os.path.join(LOCAL_DIR, "riftowl-deploy.tar.gz")
 
 def create_tarball():
     print("[1/6] Creating deployment archive (excluding node_modules and .next)...")
@@ -22,7 +22,7 @@ def create_tarball():
         os.remove(TAR_PATH)
 
     exclude_dirs = {"node_modules", ".next", ".git"}
-    exclude_files = {"Nexovue-deploy.tar.gz"}
+    exclude_files = {"riftowl-deploy.tar.gz"}
 
     def filter_func(tarinfo):
         parts = tarinfo.name.replace("\\", "/").split("/")
@@ -73,7 +73,7 @@ def deploy():
     run_cmd(ssh, f"mkdir -p {REMOTE_DIR}")
 
     print("[3/6] Uploading archive to VPS...")
-    sftp.put(TAR_PATH, f"{REMOTE_DIR}/Nexovue-deploy.tar.gz")
+    sftp.put(TAR_PATH, f"{REMOTE_DIR}/riftowl-deploy.tar.gz")
     print("[3/6] Uploaded archive.")
 
     env_local_path = os.path.join(LOCAL_DIR, ".env.local")
@@ -86,7 +86,7 @@ def deploy():
 
     # Extract
     print("[4/6] Extracting archive...")
-    run_cmd(ssh, f"cd {REMOTE_DIR} && tar -xzf Nexovue-deploy.tar.gz && rm -f Nexovue-deploy.tar.gz")
+    run_cmd(ssh, f"cd {REMOTE_DIR} && tar -xzf riftowl-deploy.tar.gz && rm -f riftowl-deploy.tar.gz")
     
     # npm install
     print("\n[5/6] Installing Node dependencies on VPS...")

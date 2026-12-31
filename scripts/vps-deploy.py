@@ -1,10 +1,11 @@
+import os
 import paramiko
 import sys
 
 VPS_HOST = "152.228.227.85"
 VPS_PORT = 20057
 VPS_USER = "root"
-VPS_PASS = "lwjNcR_pUh8USXDI"
+VPS_PASS = os.environ["RIFTOWL_VPS_PASSWORD"]
 
 def get_ssh_client():
     client = paramiko.SSHClient()

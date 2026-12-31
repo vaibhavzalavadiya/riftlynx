@@ -323,7 +323,7 @@ async function fetchMacroNews(): Promise<RawEvent[]> {
         cache: "no-store",
         signal: controller.signal,
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; Nexovue/1.0; +https://nexovue.app)",
+          "User-Agent": "Mozilla/5.0 (compatible; Riftowl/1.0)",
           Accept: "application/rss+xml, application/xml, text/xml, text/html, */*",
         },
       });

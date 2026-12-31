@@ -1,5 +1,5 @@
 /**
- * Nexovue 24/7 Autonomous Pipeline Runner
+ * Riftowl 24/7 Autonomous Pipeline Runner
  * Runs under PM2 on the Ubuntu VPS.
  * Periodically triggers ingestion, enrichment, embedding, and market connection engines.
  */
@@ -7,7 +7,7 @@
 const http = require("http");
 
 const BASE_URL = process.env.APP_URL || "http://localhost:3000";
-const CRON_SECRET = process.env.CRON_SECRET || "Nexovue-local-dev-secret";
+const CRON_SECRET = process.env.CRON_SECRET;
 
 // Scheduling Intervals
 const INGEST_INTERVAL_MS = 5 * 60 * 1000;   // Ingest every 5 minutes
@@ -25,8 +25,8 @@ function fetchEndpoint(path, method = "GET") {
     const options = {
       method: method,
       headers: {
-        Authorization: `Bearer ${CRON_SECRET}`,
-        "User-Agent": "Nexovue-Daemon/1.0",
+        ...(CRON_SECRET ? { Authorization: `Bearer ${CRON_SECRET}` } : {}),
+        "User-Agent": "Riftowl-Daemon/1.0",
       },
       timeout: 120000, // 2-minute timeout for LLM calls
     };
@@ -55,12 +55,12 @@ function fetchEndpoint(path, method = "GET") {
 }
 
 async function waitForServerReady() {
-  log("⏳ Waiting for Nexovue web server to become ready on " + BASE_URL + "...");
+  log("⏳ Waiting for Riftowl web server to become ready on " + BASE_URL + "...");
   while (true) {
     try {
       const res = await fetchEndpoint("/");
       if (res.status === 200 || res.status === 304) {
-        log("✅ Nexovue web server is UP and responding.");
+        log("✅ Riftowl web server is UP and responding.");
         return;
       }
     } catch (e) {
@@ -302,7 +302,7 @@ function scheduleDeltaPoll(path) {
 }
 
 async function main() {
-  log("🚀 Nexovue Autonomous 24/7 Engine Started");
+  log("🚀 Riftowl Autonomous 24/7 Engine Started");
   log(`   Target Server: ${BASE_URL}`);
   log(`   Ingestion Interval: every ${INGEST_INTERVAL_MS / 60000} min`);
   log(`   Enrichment Interval: every ${ENRICH_INTERVAL_MS / 60000} min`);

@@ -1,10 +1,10 @@
 module.exports = {
   apps: [
     {
-      name: "Nexovue-web",
+      name: "riftowl-web",
       script: "npm",
       args: "start",
-      cwd: "/root/Nexovue",
+      cwd: "/root/riftowl",
       instances: 1,
       autorestart: true,
       watch: false,
@@ -15,9 +15,9 @@ module.exports = {
       },
     },
     {
-      name: "Nexovue-worker",
+      name: "riftowl-worker",
       script: "scripts/vps-runner.js",
-      cwd: "/root/Nexovue",
+      cwd: "/root/riftowl",
       instances: 1,
       autorestart: true,
       watch: false,

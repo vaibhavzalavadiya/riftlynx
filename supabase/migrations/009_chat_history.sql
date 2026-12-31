@@ -1,5 +1,5 @@
 -- ============================================================================
--- Nexovue: Chat History Table
+-- Riftowl: Chat History Table
 -- Stores conversational queries against the knowledge base
 -- ============================================================================
 

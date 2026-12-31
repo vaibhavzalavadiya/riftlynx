@@ -1,5 +1,5 @@
 -- ============================================================================
--- Nexovue: User Watchlist Table
+-- Riftowl: User Watchlist Table
 -- Configurable personal watchlist with alert thresholds
 -- ============================================================================
 

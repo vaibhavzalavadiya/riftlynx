@@ -1,3 +1,5 @@
+import { openRouterAttribution } from "./brand";
+
 /**
  * OpenRouter API client for DeepSeek V4 Flash 0731.
  * Single model, varying reasoning effort by call type.
@@ -118,8 +120,7 @@ export async function callLLM(options: LLMRequestOptions, retries = 2): Promise<
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getApiKey()}`,
-          "HTTP-Referer": "https://Nexovue.app",
-          "X-Title": "Nexovue",
+          ...openRouterAttribution(),
         },
         body: JSON.stringify(body),
       });

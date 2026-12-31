@@ -234,9 +234,9 @@ export function Shell({
       {drawer && <button className="shade" aria-hidden tabIndex={-1} onClick={() => open(false)} />}
       <aside className="rail" id="workspace-navigation">
         <div className="rail-top">
-          <button className="brand" onClick={() => navigate("overview")} aria-label="Nexovue home">
+          <button className="brand" onClick={() => navigate("overview")} aria-label="Riftowl home">
             <span className="logo" />
-            <span>Nexovue</span>
+            <span>Riftowl</span>
           </button>
           {drawer && (
             <button ref={dismiss} className="icon" aria-label="Close navigation" onClick={() => open(false)}>

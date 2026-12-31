@@ -2,7 +2,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-For the **Nexovue research workspace**, open [Market overview](http://localhost:3000/)
+For the **Riftowl research workspace**, open [Market overview](http://localhost:3000/)
 on an existing development server. To run only the web app on loopback, use
 `npm run dev:research`. The regular `dev` command also launches the ingestion worker.
 See [market research](RESEARCH.md) for data sources, interpretation and limits.

@@ -1,3 +1,5 @@
+import { openRouterAttribution } from "./brand";
+
 /**
  * Embeddings helper for OpenAI text-embedding-3-small (1536 dimensions).
  * Supports standard OpenAI API or OpenRouter API as fallback.
@@ -55,8 +57,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${openrouterKey}`,
-        "HTTP-Referer": "https://Nexovue.app",
-        "X-Title": "Nexovue",
+        ...openRouterAttribution(),
       },
       body: JSON.stringify({
         model: "openai/text-embedding-3-small",
