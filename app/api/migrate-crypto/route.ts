@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (process.env.NODE_ENV !== "development") return new Response(null, { status: 404 });
   // Check if table already exists by trying to query it
   const { error: checkError } = await supabaseAdmin
     .from("crypto_snapshots")

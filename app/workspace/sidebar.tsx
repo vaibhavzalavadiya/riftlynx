@@ -330,7 +330,7 @@ export function Shell({
         <main className="stage">
           {children}
           <small className="status-note">
-            <ShieldCheck size={15} /> Research mode · Trading disabled
+            <ShieldCheck size={15} /> Research mode · Trading disabled <a className="text-link" href="/owner">Owner access</a>
           </small>
         </main>
       </div>

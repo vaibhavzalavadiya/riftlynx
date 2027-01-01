@@ -1,3 +1,4 @@
+import { allowJob, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -484,6 +485,7 @@ async function insertEvents(events: RawEvent[]): Promise<{ inserted: number; ski
 // ---------------------------------------------------------------------------
 
 export async function GET(request: NextRequest) {
+  if (!allowJob(request)) return unauthorized();
   const start = Date.now();
 
   try {

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "concurrently \"next dev\" \"node scripts/vps-runner.js\"",
     "dev:research": "next dev --hostname 127.0.0.1",
-    "test:research": "node --experimental-strip-types --test scripts/delta.test.mjs scripts/volume-scanner.test.mjs scripts/research.test.mjs scripts/market-flow.test.mjs",
+    "test:research": "node --experimental-strip-types --test scripts/delta.test.mjs scripts/volume-scanner.test.mjs scripts/research.test.mjs scripts/market-flow.test.mjs scripts/cloudflare.test.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

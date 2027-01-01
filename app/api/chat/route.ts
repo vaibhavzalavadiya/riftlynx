@@ -1,3 +1,4 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { callLLM } from "@/lib/openrouter";
@@ -31,6 +32,7 @@ Rules:
 // ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const body = await request.json();
     const { question, history } = body as {
@@ -209,7 +211,8 @@ export async function POST(request: NextRequest) {
 
 // ── GET: Fetch chat history ──────────────────────────────────────────────────
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const { data, error } = await supabaseAdmin
       .from("chat_history")

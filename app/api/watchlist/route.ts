@@ -1,3 +1,4 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -5,7 +6,8 @@ export const dynamic = "force-dynamic";
 
 // ── GET: Fetch user watchlist ──────────────────────────────────────────────
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const { data, error } = await supabaseAdmin
       .from("user_watchlist")
@@ -35,6 +37,7 @@ export async function GET() {
 // ── POST: Add ticker to watchlist ──────────────────────────────────────────
 
 export async function POST(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const body = await request.json();
     const { ticker, name, sector, alert_threshold, notes } = body;
@@ -74,6 +77,7 @@ export async function POST(request: NextRequest) {
 // ── DELETE: Remove ticker from watchlist ────────────────────────────────────
 
 export async function DELETE(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const { searchParams } = new URL(request.url);
     const ticker = searchParams.get("ticker");

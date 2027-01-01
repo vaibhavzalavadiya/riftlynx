@@ -1,5 +1,5 @@
 const DELTA_BASE =
-  process.env.DELTA_BASE_URL || "https://api.india.delta.exchange";
+  (typeof window === "undefined" && process.env.DELTA_BASE_URL) || "https://api.india.delta.exchange";
 export const indiaStreamEnabled = DELTA_BASE.replace(/\/$/, "") === "https://api.india.delta.exchange";
 
 /** Major crypto perpetuals to track */
@@ -27,7 +27,10 @@ async function publicRequest(path: ListPath | `/v2/${Detail}/${string}`,
   for (let attempt = 0; ; attempt++) {
     let retryable = true;
     try {
-      const res = await request(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      const res = await request(url, {
+        cache: "no-store", signal: AbortSignal.timeout(8000),
+        headers: typeof window === "undefined" ? { Accept: "application/json", "User-Agent": "Riftlynx/1.0 (public market data)" } : {},
+      });
       if (!res.ok) {
         retryable = res.status === 429 || res.status >= 500;
         throw new Error(`Delta HTTP ${res.status}`);

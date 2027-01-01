@@ -17,7 +17,7 @@ export function getSupabaseAdmin(): SupabaseClient {
   if (!url || !key) {
     throw new Error(
       "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables. " +
-        "Ensure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are configured in your Vercel Project Settings or .env.local file."
+        "Ensure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are configured in your server runtime settings."
     );
   }
 

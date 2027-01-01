@@ -1,3 +1,4 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +59,8 @@ export interface AnalyticsData {
   sector_correlations: { pair: string; count: number }[];
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const startTime = Date.now();
 

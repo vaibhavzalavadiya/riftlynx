@@ -1,3 +1,4 @@
+import { allowJob, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { callLLMJSON } from "@/lib/openrouter";
@@ -50,6 +51,7 @@ const NARRATIVE_SCHEMA = {
 };
 
 export async function GET(request: NextRequest) {
+  if (!allowJob(request)) return unauthorized();
   try {
     const startTime = Date.now();
 

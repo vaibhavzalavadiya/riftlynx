@@ -1,9 +1,11 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const body = await request.json();
     const { connection_id, acted_on, outcome, notes, pnl_percent } = body;

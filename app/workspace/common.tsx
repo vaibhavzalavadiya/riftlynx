@@ -28,8 +28,8 @@ export function AssetIcon({ asset }: { asset: string }) {
   );
 }
 
-export function useResource<T>(url: string | null, every = 60000) {
-  const [record, setRecord] = useState<{ url: string; data?: T; failed: boolean }>();
+export function useResource<T>(url: string | null, every = 60000, fallback?: () => Promise<T>) {
+  const [record, setRecord] = useState<{ url: string; data?: T; failed: boolean; locked?: boolean }>();
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useEffect(() => {
@@ -42,8 +42,12 @@ export function useResource<T>(url: string | null, every = 60000) {
       pending = true;
       try {
         const res = await fetch(path, { signal, cache: "no-store" });
-        if (!res.ok) throw new Error();
-        const data = await res.json();
+        if (res.status === 401 && !signal.aborted) {
+          setRecord({ url: path, failed: true, locked: true });
+          return;
+        }
+        if (!res.ok && (!fallback || res.status !== 502)) throw new Error();
+        const data = res.ok ? await res.json() : await fallback!();
         if (!signal.aborted) setRecord({ url: path, data, failed: false });
       } catch {
         if (!signal.aborted)
@@ -66,12 +70,13 @@ export function useResource<T>(url: string | null, every = 60000) {
       clearInterval(timer);
       window.removeEventListener("riftlynx:refresh", reload);
     };
-  }, [url, every, reload, version]);
+  }, [url, every, reload, version, fallback]);
   const current = record?.url === url ? record : null;
-  return { data: current?.data, failed: current?.failed, reload };
+  return { data: current?.data, failed: current?.failed, locked: current?.locked, reload };
 }
 
-export function Pending({ failed, reload }: { failed?: boolean; reload: () => void }) {
+export function Pending({ failed, locked, reload }: { failed?: boolean; locked?: boolean; reload: () => void }) {
+  if (locked) return <div className="empty"><a className="text-link" href="/owner">Sign in for owner access</a></div>;
   return (
     <div className="empty" role="status">
       {failed ? (
@@ -96,6 +101,7 @@ export async function submit(path: string, body: object, method = "POST") {
     headers: { "Content-Type": "application/json" },
     body: method === "DELETE" ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401) window.location.assign("/owner");
   const result = await res.json();
   if (!res.ok || !result.ok) throw new Error("Request failed");
   return result;

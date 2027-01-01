@@ -1,3 +1,4 @@
+import { allowJob, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { callLLM } from "@/lib/openrouter";
@@ -30,16 +31,8 @@ export async function GET(request: NextRequest) {
 
 // 2. POST: Generate today's daily brief
 export async function POST(request: NextRequest) {
+  if (!allowJob(request)) return unauthorized();
   try {
-    // Basic auth check
-    const cronSecret = process.env.CRON_SECRET;
-    const isDev = process.env.NODE_ENV === "development";
-    if (cronSecret && !isDev) {
-      const authHeader = request.headers.get("authorization") || request.headers.get("Authorization");
-      if (authHeader !== `Bearer ${cronSecret}`) {
-        return Response.json({ error: "Unauthorized" }, { status: 401 });
-      }
-    }
 
     const todayDateStr = new Date().toISOString().split("T")[0];
 

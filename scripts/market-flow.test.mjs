@@ -38,7 +38,7 @@ test("only public read paths and four public subscription channels", async () =>
   const result = await readFlow(symbol, (kind, s) => deltaDetail(kind, s, async (url, options) => {
     paths.push(url.pathname + url.search);
     assert.equal(options.method ?? "GET", "GET");
-    assert.equal(options.headers, undefined);
+    assert.deepEqual(options.headers, { Accept: "application/json", "User-Agent": "Riftlynx/1.0 (public market data)" });
     return Response.json({ success: true, result: raw[kind] });
   }), () => now);
   assert.equal(result.tape.count, 12);

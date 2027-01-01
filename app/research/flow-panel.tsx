@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { flowSession, PUBLIC_SOCKET, subscription, type FlowSnapshot } from "@/lib/market-flow";
+import { deltaDetail } from "@/lib/delta";
+import { publicFetch } from "./public-data";
+import { readFlow, flowSession, PUBLIC_SOCKET, subscription, type FlowSnapshot } from "@/lib/market-flow";
 import { fresh } from "@/lib/flow-analysis";
 
 type Props = { symbol: string; initial: FlowSnapshot | null; stream: boolean };
@@ -17,6 +19,7 @@ export function useFlow({ symbol, initial, stream }: Props) {
   }, [initial]);
 
   useEffect(() => {
+    if (stream && !seed.current?.depth && !seed.current?.position) seed.current = null;
     let disposed = false,
       nextAttempt = 0,
       nextPoll = 0,
@@ -73,7 +76,10 @@ export function useFlow({ symbol, initial, stream }: Props) {
           signal: poll.signal,
         });
         if (!res.ok) return;
-        const data: FlowSnapshot = await res.json();
+        let data: FlowSnapshot = await res.json();
+        if (stream && !disposed && !data.depth && !data.position && !data.tape) {
+          data = await readFlow(symbol, (kind, key) => deltaDetail(kind, key, publicFetch));
+        }
         if (!disposed && data.symbol === symbol && data.asOf > (seed.current?.asOf ?? 0)) seed.current = data;
       } catch {
         // Keep the observation time of the last good snapshot so stale checks still apply.

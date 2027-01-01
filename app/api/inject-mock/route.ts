@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase";
 
 export async function GET() {
+  if (process.env.NODE_ENV !== "development") return new Response(null, { status: 404 });
   const now = new Date().toISOString();
   
   const mockEvents = [

@@ -1,3 +1,4 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { callLLM } from "@/lib/openrouter";
@@ -11,6 +12,7 @@ export const maxDuration = 30;
 // ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const body = await request.json();
     const { event_id, headline, summary, tickers, sector } = body as {

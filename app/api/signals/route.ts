@@ -1,3 +1,4 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -5,6 +6,7 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
 export async function GET(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   try {
     const { searchParams } = new URL(request.url);
     const minConfidence = parseInt(searchParams.get("min_confidence") || "0", 10);

@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { Research } from "@/lib/research";
+import { fetchBars } from "@/lib/delta";
+import { publicFetch } from "./public-data";
+import { researchMarkets, type Research } from "@/lib/research";
 import type { FlowSnapshot } from "@/lib/market-flow";
 import { Chart, Quotes, stamp } from "./chart";
 import { ActivityPanels } from "./activity";
@@ -13,7 +15,7 @@ import { Signals } from "../workspace/signals";
 import { Analytics, Comparisons, Health, Risk, Lab } from "../workspace/metrics";
 
 export default function Terminal({
-  snapshot,
+  snapshot: server,
   flow,
   stream,
 }: {
@@ -21,6 +23,18 @@ export default function Terminal({
   flow: FlowSnapshot;
   stream: boolean;
 }) {
+  const [recovery, setRecovery] = useState<{ server: Research; data: Research }>();
+  const snapshot = recovery?.server === server ? recovery.data : server;
+  useEffect(() => {
+    if (!stream || !server.markets.every(m => m.delta.error)) return;
+    let cancelled = false;
+    const now = Math.floor(Date.now() / 1000);
+    void researchMarkets(fetchBars, publicFetch, now, server.resolution, !!server.markets[0].kraken)
+      .then(data => {
+        if (!cancelled && data.markets.some(m => !m.delta.error)) setRecovery({ server, data });
+      });
+    return () => { cancelled = true; };
+  }, [server, stream]);
   const router = useRouter();
   const params = useSearchParams();
   const [pending, start] = useTransition();
@@ -88,7 +102,7 @@ export default function Terminal({
           )}
           <div className="between note">
             <span>
-              24h change · Last closed {resolution} candles · {stamp(end)} UTC
+              {snapshot !== server && "Delta via browser · "}24h change · Last closed {resolution} candles · {stamp(end)} UTC
             </span>
             <button className="text-link" onClick={() => go("health")}>
               Feed health →

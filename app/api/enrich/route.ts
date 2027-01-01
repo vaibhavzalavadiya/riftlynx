@@ -1,3 +1,4 @@
+import { allowJob, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { callLLMJSON } from "@/lib/openrouter";
@@ -151,15 +152,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60; // Allow up to 60s for batch LLM calls
 
 export async function GET(request: NextRequest) {
+  if (!allowJob(request)) return unauthorized();
   // ── Auth check (same as ingestion) ──────────────────────────────────
-  const cronSecret = process.env.CRON_SECRET;
-  const isDev = process.env.NODE_ENV === "development";
-  if (cronSecret && !isDev) {
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
 
   const startTime = Date.now();
 

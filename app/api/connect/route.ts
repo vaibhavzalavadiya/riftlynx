@@ -1,3 +1,4 @@
+import { allowJob, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { callLLMJSON } from "@/lib/openrouter";
@@ -82,14 +83,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
 export async function GET(request: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  const isDev = process.env.NODE_ENV === "development";
-  if (cronSecret && !isDev) {
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
+  if (!allowJob(request)) return unauthorized();
 
   const { searchParams } = new URL(request.url);
   const similarityThreshold = parseFloat(searchParams.get("similarity") || "0.70");

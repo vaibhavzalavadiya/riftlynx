@@ -1,3 +1,4 @@
+import { allowJob, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
@@ -200,15 +201,8 @@ async function insertEvents(events: RawEvent[]): Promise<{ inserted: number; ski
 // ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
+  if (!allowJob(req)) return unauthorized();
   const start = Date.now();
-  const authHeader = req.headers.get("authorization");
-  
-  if (
-    process.env.NODE_ENV === "production" &&
-    authHeader !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
-    return new Response("Unauthorized", { status: 401 });
-  }
 
   try {
     const nseData = await fetchNSETopGainers();

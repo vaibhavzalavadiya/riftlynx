@@ -1,3 +1,4 @@
+import { allowOwner, unauthorized } from "@/lib/access";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { generateEmbedding } from "@/lib/embeddings";
@@ -5,6 +6,7 @@ import { generateEmbedding } from "@/lib/embeddings";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  if (!allowOwner(request)) return unauthorized();
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q") || searchParams.get("query");
   const threshold = parseFloat(searchParams.get("threshold") || "0.70");

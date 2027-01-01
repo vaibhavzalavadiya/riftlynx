@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChartNoAxesCombined, ChevronLeft, ChevronRight, RadioTower } from "lucide-react";
+import { browserUniverse, browserPreview } from "../research/public-data";
 import type { Research } from "@/lib/research";
 import type { rankCrypto } from "@/lib/delta";
 import type { Scan } from "@/lib/volume-scanner";
@@ -115,7 +116,7 @@ function Macro() {
 
 function Universe() {
   const { data, ...loading } = useResource<{ markets: ReturnType<typeof rankCrypto>; asOf: number }>(
-    "/api/research/universe",
+    "/api/research/universe", 60000, browserUniverse,
   );
   const [tier, filter] = useState("all");
   const [query, search] = useState("");
@@ -331,7 +332,7 @@ export function Risk({ snapshot: s }: Data) {
 export function Lab() {
   const { data, ...loading } = useResource<{ rows: Scan[]; source: string; errors: string[] }>(
     "/api/research/scanner",
-    300000,
+    300000, browserPreview,
   );
   const [query, filter] = useState("");
   const ratio = (s: Scan) => (s.mean_volume ? s.volume / s.mean_volume : 0);

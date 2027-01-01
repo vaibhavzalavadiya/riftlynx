@@ -37,5 +37,5 @@ export async function GET() {
     fetchBars,
     now,
   );
-  return Response.json({ rows, source: "preview", errors: report.errors.map((e) => e.symbol) }, { headers });
+  return Response.json({ rows, source: "preview", errors: report.errors.map((e) => e.symbol) }, { headers, status: rows.length ? 200 : 502 });
 }
