@@ -3,7 +3,7 @@ import { deltaDetail, fetchBars } from "@/lib/delta";
 import { readFlow } from "@/lib/market-flow";
 import { supabaseAdmin } from "@/lib/supabase";
 import { openRouterAttribution } from "@/lib/brand";
-import { direction, freshFlow, headlines, instruments, intervals, supported, trend,
+import { outlook, direction, freshFlow, headlines, instruments, intervals, supported, trend,
   type Interval, type SymbolKey, type Brief } from "@/lib/market-intelligence";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -25,6 +25,7 @@ Compare recent taker flow and resting liquidity if fresh. OI is contracts, usd6h
 Do not infer participant identity or trade direction from OI. Null means unavailable. Times are UTC milliseconds except candle end in seconds.
 Assess whether any headline plausibly relates to the price move, citing [1] etc. Include timing and an alternative explanation.
 Do not assume news caused a move. Say when no clear catalyst exists. Do not invent facts, trading instructions, targets or probabilities.
+In What could change, explain the conditional outlook for the next four 15-minute closes. Its bounds are the high and low of five closed 15-minute bars. A close above supports upside, below supports downside. Explain what would weaken the scenario. Do not predict a guaranteed move.
 Use only the given perpetual contract, not spot or physical commodity prices. No markdown.`;
 
 export async function POST(request: Request) {
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   const flow = freshFlow(market, Date.now());
   if (!flow || trends.some(t => !t)) return fail("Fresh quotes or closed candles are missing. No AI call made.");
   const snapshot = { symbol, instrument:instruments[symbol].name, asOf:flow.position.at, trends,
-    direction:direction(trends), flow, newsAvailable:stories !== null };
+    direction:direction(trends), outlook:outlook(trends,flow.trades?.buyPct), flow, newsAvailable:stories !== null };
   function snapshotOnly(aiError: string) {
     return Response.json({ ...snapshot, news: stories ?? [], explanation: "", aiError,
       cost: null, tokens: null } satisfies Brief, {headers});

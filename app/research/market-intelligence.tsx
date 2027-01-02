@@ -56,6 +56,15 @@ export function MarketIntelligence({symbol}: {symbol:SymbolKey}) {
           </div>)}
         </div>
         <small>Change over four closed bars · Latest volume vs previous four · Snapshot only</small>
+        {report.outlook && <section className="brief-outlook">
+          <div className="between wrap">
+            <h3>Next possible direction · <span className={report.outlook.side === "Upside lean" ? "up" : report.outlook.side === "Downside lean" ? "down" : "muted"}>{report.outlook.side}</span></h3>
+            <small>{report.outlook.window} · Until {utc(report.outlook.until)}</small>
+          </div>
+          <p>{report.outlook.reason} A 15m close above <b className="up">USD {report.outlook.upper}</b> supports upside.
+            A close below <b className="down">USD {report.outlook.lower}</b> supports downside. Inside the range, neither breakout is confirmed.</p>
+          <small>Rule-based scenario · Last five closed 15m bars · No probability estimate</small>
+        </section>}
         {report.aiError && <p role="alert">Market snapshot only · {report.aiError} No automatic retry.</p>}
         {report.explanation && report.explanation.split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}
         <details open={!!report.aiError}>
@@ -64,7 +73,7 @@ export function MarketIntelligence({symbol}: {symbol:SymbolKey}) {
           {report.news.map((n,i)=><p key={i}>[{i+1}] {n.url ? <a className="up" target="_blank" rel="noopener noreferrer" href={n.url}>{n.headline}</a> : n.headline}<br/><small>{n.source} · {utc(n.published_at)}</small></p>)}
         </details>
         {!report.news.length && <p>{report.newsAvailable ? "No matching headlines in the last 24 hours." : "News unavailable."} Market data only.</p>}
-        {!report.aiError && <small>DeepSeek V4 Flash · {report.tokens ?? "—"} tokens · {report.cost == null ? "Cost unavailable" : "$"+report.cost.toFixed(7)} · Research only</small>}
+        {!report.aiError && <small>DeepSeek V4 Flash · {report.tokens ?? "—"} tokens · {report.cost == null ? "Cost unavailable" : "$"+report.cost.toFixed(10)} · Research only</small>}
       </>}
     </div>
   </section>;

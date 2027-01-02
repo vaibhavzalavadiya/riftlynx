@@ -55,7 +55,27 @@ export function headlines(rows: Story[], symbol: SymbolKey, now: number) {
   }).slice(0,5).map(row => ({ ...row, headline:row.headline.slice(0,190),
     url: row.url?.startsWith("https://") ? row.url : null }));
 }
+// A transparent momentum scenario, not a probability or a trade instruction.
+export function outlook(trends: ReturnType<typeof trend>[], buyPct?: number) {
+  const short = trends.find(t => t?.interval === "15m");
+  const hour = trends.find(t => t?.interval === "1h");
+  const long = trends.find(t => t?.interval === "4h");
+  if (!short || !hour || !long || !(short.high > short.low)) return null;
+  const moves = [short.changePct, hour.changePct, long.changePct];
+  const up = moves.every(x => x > 0);
+  const down = moves.every(x => x < 0);
+  const side = up && buyPct != null && buyPct > 50 ? "Upside lean"
+    : down && buyPct != null && buyPct < 50 ? "Downside lean" : "No clear side";
+  const reason = buyPct == null ? "Fresh taker flow is unavailable."
+    : !(up || down) ? "The three timeframes are mixed or flat."
+    : side === "No clear side" ? "Taker flow does not confirm the trend."
+    : "All three timeframes and recent taker flow agree.";
+  return { side, reason, upper:short.high, lower:short.low, window:"Next four 15m closes",
+    until:(short.end + 3600) * 1000 };
+}
+
 export type Brief = {
+  outlook: ReturnType<typeof outlook>;
   symbol: SymbolKey; asOf: number; trends: ReturnType<typeof trend>[];
   direction: string; flow: NonNullable<ReturnType<typeof freshFlow>>;
   news: Story[]; newsAvailable:boolean; explanation:string; aiError?:string; cost:number|null; tokens:number|null;

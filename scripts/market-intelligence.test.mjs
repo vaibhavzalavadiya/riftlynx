@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {supported, direction, trend, freshFlow, headlines} from "../lib/market-intelligence.ts";
+import {outlook, supported, direction, trend, freshFlow, headlines} from "../lib/market-intelligence.ts";
 
 test("only requested Delta instruments",()=>{
   for (const name of ["BTCUSD","XAUTUSD","OILUSD"]) assert.ok(supported(name));
@@ -28,4 +28,15 @@ test("filter stale, unrelated, duplicate and future headlines and reject unsafe 
   const results=headlines([story("Goldman"),story("Gold jumps"),story("Gold jumps"),story("Gold falls",10000),story("Gold weekly",-90000000)],"XAUTUSD",now);
   assert.equal(results.length,1);
   assert.equal(results[0].url,null);
+});
+
+test("next direction requires agreement and keeps breakout levels tied to closed 15m bars",()=>{
+  const frames=["4h","15m","1h"].map(interval=>({interval,changePct:1,high:interval==="15m"?22:30,low:19,end:9000}));
+  assert.deepEqual(outlook(frames,60),{side:"Upside lean",reason:"All three timeframes and recent taker flow agree.",upper:22,lower:19,window:"Next four 15m closes",until:12600000});
+  assert.equal(outlook(frames,45).side,"No clear side");
+  assert.equal(outlook(frames).side,"No clear side");
+  assert.equal(outlook(frames.slice(1),60),null);
+  frames[0].changePct=-1;
+  assert.equal(outlook(frames,60).side,"No clear side");
+  assert.equal(outlook(frames.map(t=>({...t,changePct:-1})),40).side,"Downside lean");
 });

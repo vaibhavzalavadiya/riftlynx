@@ -527,3 +527,6 @@ details[open] summary {margin-bottom:5px}
   .brief-trends div {padding:6px}
   .brief-trends b {display:block}
 }
+
+.brief-outlook {margin-top:14px;padding:14px;background:var(--base);border-radius:8px}
+.brief-outlook p {margin:6px 0}
