@@ -56,14 +56,15 @@ export function MarketIntelligence({symbol}: {symbol:SymbolKey}) {
           </div>)}
         </div>
         <small>Change over four closed bars · Latest volume vs previous four · Snapshot only</small>
-        {report.explanation.split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}
-        <details>
+        {report.aiError && <p role="alert">Market snapshot only · {report.aiError} No automatic retry.</p>}
+        {report.explanation && report.explanation.split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}
+        <details open={!!report.aiError}>
           <summary>Market evidence · {report.news.length} headlines</summary>
           <p>Buy-initiated {report.flow.trades ? report.flow.trades.buyPct+"%" : "unavailable"} · Depth imbalance {report.flow.depth ? report.flow.depth.imbalancePct+"%" : "unavailable"} · Open interest {report.flow.position.contracts.toLocaleString()} contracts · Funding {report.flow.funding ? report.flow.funding.percent+"%" : "unavailable"}</p>
           {report.news.map((n,i)=><p key={i}>[{i+1}] {n.url ? <a className="up" target="_blank" rel="noopener noreferrer" href={n.url}>{n.headline}</a> : n.headline}<br/><small>{n.source} · {utc(n.published_at)}</small></p>)}
         </details>
         {!report.news.length && <p>{report.newsAvailable ? "No matching headlines in the last 24 hours." : "News unavailable."} Market data only.</p>}
-        <small>DeepSeek V4 Flash · {report.tokens ?? "—"} tokens · {report.cost == null ? "Cost unavailable" : "$"+report.cost.toFixed(7)} · Research only</small>
+        {!report.aiError && <small>DeepSeek V4 Flash · {report.tokens ?? "—"} tokens · {report.cost == null ? "Cost unavailable" : "$"+report.cost.toFixed(7)} · Research only</small>}
       </>}
     </div>
   </section>;

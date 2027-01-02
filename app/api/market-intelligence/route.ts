@@ -47,25 +47,42 @@ export async function POST(request: Request) {
   if (!flow || trends.some(t => !t)) return fail("Fresh quotes or closed candles are missing. No AI call made.");
   const snapshot = { symbol, instrument:instruments[symbol].name, asOf:flow.position.at, trends,
     direction:direction(trends), flow, newsAvailable:stories !== null };
+  function snapshotOnly(aiError: string) {
+    return Response.json({ ...snapshot, news: stories ?? [], explanation: "", aiError,
+      cost: null, tokens: null } satisfies Brief, {headers});
+  }
+  const timeout = AbortSignal.timeout(55000);
+  let stage = "connection";
   try {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method:"POST", redirect:"error", signal:AbortSignal.timeout(35000),
-      headers: {Authorization:"Bearer "+key,"Content-Type":"application/json",...openRouterAttribution()},
+      method:"POST", redirect:"manual", signal:timeout, cache:"no-store",
+      headers: {Authorization:"Bearer "+key.trim(), Accept:"application/json","Content-Type":"application/json",...openRouterAttribution()},
       body:JSON.stringify({ model:"deepseek/deepseek-v4-flash-0731", temperature:0.1, max_tokens:700,
         reasoning:{enabled:false}, provider:{allow_fallbacks:false},
         messages:[{role:"system",content:system},{role:"user",content:JSON.stringify({...snapshot,
           headlines:stories?.map(({headline,source,published_at},i)=>({id:i+1,headline,source,published_at})) ?? []})}] }),
     });
-    if (!response.ok) return fail(response.status === 402 ? "Check OpenRouter credit." : "AI provider unavailable.",502);
+    if (!response.ok) {
+      const reason = response.status === 402 ? "Check OpenRouter credit."
+        : response.status === 401 ? "OpenRouter rejected the API key."
+        : response.status === 429 ? "OpenRouter rate limit reached."
+        : "OpenRouter returned HTTP " + response.status + ".";
+      return snapshotOnly(reason);
+    }
+    stage = "response";
     const result = await response.json();
     const choice = result.choices?.[0];
     const explanation = choice?.message?.content;
     if (typeof explanation !== "string" || !explanation.trim() || choice.finish_reason !== "stop")
-      return fail("The report was incomplete. No automatic retry.",502);
+      return snapshotOnly("The model returned an incomplete report.");
     const usage = result.usage;
     return Response.json({ ...snapshot, news:stories ?? [], explanation:explanation.trim(),
       cost:Number.isFinite(usage?.cost) ? usage.cost : null, tokens:usage?.total_tokens ?? null } satisfies Brief, {headers});
-  } catch {
-    return fail("AI request interrupted. No automatic retry.",502);
+  } catch (error) {
+    console.warn("Market analysis failed", {stage, timeout:timeout.aborted,
+      type: error instanceof Error ? error.name : "Unknown"});
+    return snapshotOnly(timeout.aborted ? "OpenRouter timed out."
+      : stage === "response" ? "OpenRouter returned an unreadable report."
+      : "Could not connect to OpenRouter.");
   }
 }

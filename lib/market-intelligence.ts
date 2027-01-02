@@ -58,5 +58,5 @@ export function headlines(rows: Story[], symbol: SymbolKey, now: number) {
 export type Brief = {
   symbol: SymbolKey; asOf: number; trends: ReturnType<typeof trend>[];
   direction: string; flow: NonNullable<ReturnType<typeof freshFlow>>;
-  news: Story[]; newsAvailable:boolean; explanation:string; cost:number|null; tokens:number|null;
+  news: Story[]; newsAvailable:boolean; explanation:string; aiError?:string; cost:number|null; tokens:number|null;
 };
