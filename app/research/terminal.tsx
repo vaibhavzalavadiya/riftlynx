@@ -89,7 +89,7 @@ export default function Terminal({
         <>
           <Quotes snapshot={snapshot} selected={m.asset} choose={(asset) => go(view, asset)} />
           {supported(m.symbol) && <SetupPanel key={"setup"+m.symbol} symbol={m.symbol} />}
-          {supported(m.symbol) && <MarketIntelligence key={m.symbol} symbol={m.symbol} />}
+          {supported(m.symbol) && <MarketIntelligence key={"ai:"+m.symbol} symbol={m.symbol} />}
           {view === "markets" ? (
             <>
               {chart}
@@ -97,7 +97,7 @@ export default function Terminal({
             </>
           ) : (
             <ActivityPanels
-              key={m.symbol}
+              key={"activity:"+m.symbol}
               symbol={m.symbol}
               initial={flow.symbol === m.symbol ? flow : null}
               stream={stream}

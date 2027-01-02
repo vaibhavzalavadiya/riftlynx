@@ -24,6 +24,7 @@ export function MarketIntelligence({symbol}: {symbol:SymbolKey}) {
       if (res.status === 401) return warn("owner");
       const data = await res.json();
       if (!res.ok) return warn(data.error || "Analysis unavailable.");
+      if (data?.symbol !== symbol) return warn("The report did not match the selected market. No automatic retry.");
       show(data);
     } catch {
       warn("Connection interrupted. No automatic retry.");
