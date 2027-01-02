@@ -530,3 +530,14 @@ details[open] summary {margin-bottom:5px}
 
 .brief-outlook {margin-top:14px;padding:14px;background:var(--base);border-radius:8px}
 .brief-outlook p {margin:6px 0}
+
+.decision .readings {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.decision .readings div {background:var(--base);padding:9px 12px;color:var(--dim);font-size:12px;border-radius:8px}
+.decision .readings b {display:block;font:600 14px var(--mono);color:var(--text);overflow-wrap:anywhere}
+.decision .readings .up {color:var(--mint)}
+.decision .readings .down {color:var(--pink)}
+.decision details,.decision article,.decision .billing {margin-top:12px;border-top:1px solid var(--stroke);padding-top:12px}
+.decision summary {cursor:pointer;color:var(--mint)}
+.decision article {font-size:13px;line-height:1.9}
+.decision button {min-height:34px}
+@media(max-width:640px){.decision .readings{grid-template-columns:1fr 1fr}.decision .brief-trends{grid-template-columns:1fr}.decision .brief-trends b{display:inline}}

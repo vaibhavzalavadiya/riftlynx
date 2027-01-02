@@ -17,17 +17,19 @@ async function run(request: Request, record: boolean) {
   const count = tape && at-tape.at <= 30000 ? tape.count : 0;
   const ready = flow && at-flow.position.at <= 30000 && flow.depth && at-flow.depth.at <= 30000;
   const setup = propose(at,ready ? flow.position.mark : 0,outlook(trends,tape?.buyPct),count);
-  if (!record && !allowOwner(request)) return Response.json({at,...setup,locked:true},{headers});
+  const snapshot = {at,...setup,trends,mark:market.position?.at,book:market.depth?.at,
+    trade:market.tape?.at,buy:tape?.buyPct,count};
+  if (!record && !allowOwner(request)) return Response.json({...snapshot,locked:true},{headers});
   const bucket = supabaseAdmin.storage.from("riftlynx-paper");
   const history = await bucket.download(file);
-  if (!history.data) return Response.json({at,...setup,rows:null},{status:record?503:200,headers});
+  if (!history.data) return Response.json({...snapshot,rows:null},{status:record?503:200,headers});
   const old: Prediction[] = JSON.parse(await history.data.text());
   const rows = track(old,record ? setup.prediction : null,closes,at);
   if (record && JSON.stringify(old)!==JSON.stringify(rows)) {
     const {error} = await bucket.update(file,JSON.stringify(rows),{contentType:"application/json",cacheControl:"0"});
     if (error) return Response.json({error:"Tracking write failed"},{status:503,headers});
   }
-  return Response.json(record ? {at,reason:setup.reason,saved:rows.length} : {at,...setup,rows},{headers});
+  return Response.json(record ? {at,reason:setup.reason,saved:rows.length} : {...snapshot,rows},{headers});
 }
 export function GET(request:Request) { return run(request,false); }
 export function POST(request:Request) {

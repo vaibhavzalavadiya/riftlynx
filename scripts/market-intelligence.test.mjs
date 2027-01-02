@@ -67,3 +67,23 @@ test("scheduled paper checks only call three fixed setup endpoints",async()=>{
   }}});
   assert.deepEqual(calls,["BTCUSD","XAUTUSD","OILUSD"].map(s=>"/api/research/setups?symbol="+s));
 });
+
+import {journal,accuracy} from "../lib/paper.ts";
+test("paper journal needs confirmation before expiry and charges both legs",()=>{
+  const p={at:1,until:3600000,side:"Up",trigger:101,invalidation:95,reference:100};
+  const row={...p,path:{900000:102,1800000:101,2700000:101,3600000:102}};
+  assert.equal(journal(row,0).state,"Watching");
+  assert.equal(journal(row,900000).state,"Open");
+  assert.ok(Math.abs(journal(row,3600000).net+0.14)<1e-10);
+  assert.equal(journal(p,3600000).state,"Incomplete");
+  assert.equal(journal({...row,path:{...row.path,900000:101}},3600000).state,"Expired");
+  assert.equal(journal({...row,path:{...row.path,900000:94}},3600000).state,"Invalidated");
+  assert.equal(journal({...row,side:"Down",trigger:103,invalidation:105,path:{900000:102,1800000:106}},1800000).state,"Stopped");
+});
+test("accuracy excludes unscored outcomes and recorded closes cannot be replaced",()=>{
+  const p={at:1,until:3600000,side:"Down",reference:100};
+  const [row]=track([p],null,{900000:99,3600000:95},3600000);
+  assert.equal(track([row],null,{900000:105},3600000)[0].path[900000],99);
+  assert.deepEqual(accuracy([row,p,{...p,final:100},{...p,final:101},{...p,until:4500000}],3600000),{percent:50,correct:1,scored:2});
+  assert.equal(accuracy([],0).percent,null);
+});
