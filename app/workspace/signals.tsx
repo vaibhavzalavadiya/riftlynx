@@ -61,8 +61,8 @@ function RecordOutcome({ signal: s, refresh }: { signal: SignalItem; refresh: ()
 
 export function Signals({ view }: { view: string }) {
   const watch = view === "watchlist";
-  const { data, ...loading } = useResource<{ signals: SignalItem[] }>(
-    "/api/signals?limit=50" + (view === "signals" ? "&min_confidence=70" : ""),
+  const { data, ...loading } = useResource<{ signals: SignalItem[]; canEdit: boolean }>(
+    "/api/signals?limit=50" + (view === "signals" ? "&min_confidence=70" : "&journal=1"),
   );
   const list = useResource<{ watchlist: { ticker: string; name: string }[] }>(
     watch ? "/api/watchlist" : null,
@@ -155,7 +155,7 @@ export function Signals({ view }: { view: string }) {
         <input
           aria-label="Filter connections"
           type="search"
-          placeholder="Ticker, headline or outcome"
+          placeholder={data?.canEdit ? "Ticker, headline or outcome" : "Ticker or headline"}
           value={query}
           onChange={(e) => search(e.target.value)}
         />
@@ -190,7 +190,7 @@ export function Signals({ view }: { view: string }) {
               </div>
               <details>
                 <summary>
-                  Analysis &amp; journal{" "}
+                  {data?.canEdit ? "Analysis & journal" : "Analysis"}{" "}
                   {outcome && (
                     <b className={tone(outcome.pnl_percent)}>
                       {" "}
@@ -199,7 +199,7 @@ export function Signals({ view }: { view: string }) {
                   )}
                 </summary>
                 <p className="answer">{s.deep_writeup || "No detailed analysis yet."}</p>
-                <RecordOutcome signal={s} refresh={loading.reload} />
+                {data?.canEdit && <RecordOutcome signal={s} refresh={loading.reload} />}
               </details>
             </article>
           );
