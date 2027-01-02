@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     if (!key) return null;
     try {
       const response = await fetch("https://openrouter.ai/api/v1/"+path, {
-        headers:{Authorization:"Bearer "+key}, redirect:"error",
+        headers:{Authorization:"Bearer "+key, Accept:"application/json"}, redirect:"manual",
         cache:"no-store", signal:AbortSignal.timeout(6000)
       });
       return response.ok ? (await response.json()).data : null;
