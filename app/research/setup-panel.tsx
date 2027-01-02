@@ -56,9 +56,9 @@ function History({rows,at}:{rows:Prediction[];at:number}) {
 
 export function SetupPanel({symbol}:{symbol:SymbolKey}) {
   const {data,failed,reload}=useResource<Report>("/api/research/setups?symbol="+symbol,20000);
-  const [now,setNow]=useState(0);
+  const [now,setNow]=useState(Date.now);
   useEffect(()=>{
-    setNow(Date.now());
+
     const timer=setInterval(()=>setNow(Date.now()),1000);
     return ()=>clearInterval(timer);
   },[]);
