@@ -7,6 +7,8 @@ import { publicFetch } from "./public-data";
 import { researchMarkets, type Research } from "@/lib/research";
 import type { FlowSnapshot } from "@/lib/market-flow";
 import { Chart, Quotes, stamp } from "./chart";
+import { MarketIntelligence } from "./market-intelligence";
+import { supported } from "@/lib/market-intelligence";
 import { ActivityPanels } from "./activity";
 import { Shell, views } from "../workspace/sidebar";
 import { type Navigate } from "../workspace/common";
@@ -84,6 +86,7 @@ export default function Terminal({
       {["overview", "markets", "flow"].includes(view) && (
         <>
           <Quotes snapshot={snapshot} selected={m.asset} choose={(asset) => go(view, asset)} />
+          {supported(m.symbol) && <MarketIntelligence key={m.symbol} symbol={m.symbol} />}
           {view === "markets" ? (
             <>
               {chart}

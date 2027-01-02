@@ -511,3 +511,19 @@ details[open] summary {margin-bottom:5px}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}
 }
+
+.market-brief {border-color:#304458;overflow-wrap:anywhere}
+.market-brief h2 {margin:0 0 4px}
+.market-brief [aria-live]:not(:empty) {margin-top:14px;border-top:1px solid var(--stroke);padding-top:14px}
+.market-brief p {margin:10px 0;line-height:1.65;color:var(--soft)}
+.market-brief details {margin:12px 0}
+.market-brief summary {color:var(--mint)}
+.brief-trends {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 5px}
+.brief-trends div {background:var(--base);padding:10px;border-radius:8px}
+.brief-trends small {display:block}
+@media(max-width:540px){
+  .market-brief .inline {width:100%;justify-content:space-between}
+  .market-brief .primary {flex:1;white-space:nowrap}
+  .brief-trends div {padding:6px}
+  .brief-trends b {display:block}
+}
