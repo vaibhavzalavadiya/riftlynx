@@ -25,7 +25,15 @@ export default {
         const result = await response.json().catch(() => null);
         const sources = Object.entries(result?.results ?? {}).filter(([,v]) => v?.error).map(([k]) => k);
         console.log({ job, status: response.status, ok: result?.ok, sourcesWithErrors: sources });
-        if (!response.ok || !result || result.ok === false || sources.length) failed.push(job);
+        // Keep real gaps visible without treating a successful partial sync as an outage.
+        const partial = job === "delta-candles" && result?.monitored > 0 && result?.results?.length > 0 &&
+          result.errors?.length === 0 && result.history?.errors?.length === 0 &&
+          result.warnings?.length === 0 && result.unavailable?.length === 0 &&
+          result.results.every(row => row.written > 0 && row.forming) &&
+          result.results.some(row => row.gaps > 0);
+        if (partial) console.warn("Missing candle intervals", result.results.filter(row => row.gaps > 0)
+          .map(row => [row.symbol, row.resolution, row.gaps]));
+        if (!response.ok || !result || (result.ok === false && !partial) || sources.length) failed.push(job);
       } catch {
         failed.push(job);
       }

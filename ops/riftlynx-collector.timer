@@ -1,0 +1,11 @@
+[Unit]
+Description=Trigger one Riftlynx market collection cycle every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/5:08 UTC
+AccuracySec=2s
+Persistent=false
+Unit=riftlynx-collector.service
+
+[Install]
+WantedBy=timers.target

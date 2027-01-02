@@ -1,10 +1,9 @@
+import { allowOwner } from "@/lib/access";
 import { fetchBars, TRACKED_SYMBOLS } from "@/lib/delta";
 import { scanVolume, type Scan } from "@/lib/volume-scanner";
 import { supabaseAdmin } from "@/lib/supabase";
 
 async function storedRows(open: number) {
-  // Keep the private worker table out of public production responses.
-  if (process.env.NODE_ENV !== "development") return null;
   try {
     const { data } = await supabaseAdmin
       .from("delta_volume_scans")
@@ -19,11 +18,11 @@ async function storedRows(open: number) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const now = Math.floor(Date.now() / 1000);
   const open = Math.floor(now / 14400) * 14400 - 14400;
-  const headers = { "Cache-Control": "no-store" };
-  const stored = await storedRows(open);
+  const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+  const stored = allowOwner(request) ? await storedRows(open) : null;
   if (stored?.length) return Response.json({ rows: stored, source: "worker", errors: [] }, { headers });
   const rows: Scan[] = [];
   const report = await scanVolume(

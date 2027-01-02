@@ -65,13 +65,15 @@ async function fetchNSETopGainers(): Promise<{
   timestamp: string;
 } | null> {
   try {
-    const homeRes = await fetch(NSE_BASE, { headers: NSE_HEADERS, cache: "no-store", redirect: "follow" });
+    const signal = AbortSignal.timeout(10000);
+    const homeRes = await fetch(NSE_BASE, { signal, headers: NSE_HEADERS, cache: "no-store", redirect: "follow" });
     if (!homeRes.ok) return null;
 
     const setCookieHeaders = homeRes.headers.getSetCookie?.() || [];
     const cookies = setCookieHeaders.map((c) => c.split(";")[0]).join("; ");
 
     const gainersRes = await fetch(NSE_GAINERS_URL, {
+      signal,
       headers: { ...NSE_HEADERS, Cookie: cookies },
       cache: "no-store",
     });
@@ -107,12 +109,12 @@ async function fetchNSETopGainers(): Promise<{
 // Google News Fetch Logic
 // ---------------------------------------------------------------------------
 
-async function fetchGoogleNews(symbol: string): Promise<RawEvent[]> {
+async function fetchGoogleNews(symbol: string, signal: AbortSignal): Promise<RawEvent[]> {
   const newsEvents: RawEvent[] = [];
   try {
     const query = encodeURIComponent(`${symbol} stock news india`);
     const url = `https://news.google.com/rss/search?q=${query}&hl=en-IN&gl=IN&ceid=IN:en`;
-    const res = await fetch(url, { cache: "no-store", next: { revalidate: 600 } });
+    const res = await fetch(url, { cache: "no-store", signal });
     
     if (!res.ok) return newsEvents;
     const xml = await res.text();
@@ -165,35 +167,14 @@ async function fetchGoogleNews(symbol: string): Promise<RawEvent[]> {
 // ---------------------------------------------------------------------------
 
 async function insertEvents(events: RawEvent[]): Promise<{ inserted: number; skipped: number }> {
-  let inserted = 0;
-  let skipped = 0;
-
-  for (const event of events) {
-    const { error } = await supabaseAdmin
-      .from("raw_events")
-      .upsert(
-        {
-          source: event.source,
-          category: event.category,
-          headline: event.headline,
-          body: event.body,
-          url: event.url,
-          external_id: event.external_id,
-          meta: event.meta,
-          published_at: event.published_at,
-        },
-        { onConflict: "source,external_id", ignoreDuplicates: false }
-      );
-
-    if (error) {
-      console.error(`[ingest-top-gainers] Insert error:`, error.message);
-      skipped++;
-    } else {
-      inserted++;
-    }
-  }
-
-  return { inserted, skipped };
+  // Multiple symbols can share a news URL. Upsert each conflict key once.
+  const rows = [...new Map(events.map(e => [JSON.stringify([e.source, e.external_id]), e])).values()];
+  if (!rows.length) return { inserted: 0, skipped: 0 };
+  const { error } = await supabaseAdmin.from("raw_events")
+    .upsert(rows, { onConflict: "source,external_id", ignoreDuplicates: false })
+    .abortSignal(AbortSignal.timeout(10000));
+  if (error) throw new Error("Top gainers database write failed");
+  return { inserted: rows.length, skipped: events.length - rows.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -244,9 +225,16 @@ export async function GET(req: NextRequest) {
         },
         published_at: new Date().toISOString(),
       });
+    }
 
-      const fetchedNews = await fetchGoogleNews(g.symbol);
-      newsEvents.push(...fetchedNews);
+    // Leave time for persistence even if optional news stalls.
+    const deadline = AbortSignal.timeout(12000);
+    for (let i = 0; i < uniqueGainers.length && !deadline.aborted; i += 4) {
+      const batch = uniqueGainers.slice(i, i + 4);
+      const news = await Promise.all(batch.map(g =>
+        fetchGoogleNews(g.symbol, AbortSignal.any([deadline, AbortSignal.timeout(4000)]))
+      ));
+      newsEvents.push(...news.flat());
     }
 
     const allEvents = [...gainerEvents, ...newsEvents];
