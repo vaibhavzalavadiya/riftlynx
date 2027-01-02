@@ -536,7 +536,7 @@ details[open] summary {margin-bottom:5px}
 .decision .readings b {display:block;font:600 14px var(--mono);color:var(--text);overflow-wrap:anywhere}
 .decision .readings .up {color:var(--mint)}
 .decision .readings .down {color:var(--pink)}
-.decision details,.decision article,.decision .billing {margin-top:12px;border-top:1px solid var(--stroke);padding-top:12px}
+.decision details,.decision article {margin-top:12px;border-top:1px solid var(--stroke);padding-top:12px}
 .decision summary {cursor:pointer;color:var(--mint)}
 .decision article {font-size:13px;line-height:1.9}
 .decision button {min-height:34px}

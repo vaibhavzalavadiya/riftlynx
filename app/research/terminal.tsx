@@ -7,6 +7,7 @@ import { publicFetch } from "./public-data";
 import { researchMarkets, type Research } from "@/lib/research";
 import type { FlowSnapshot } from "@/lib/market-flow";
 import { Chart, Quotes, stamp } from "./chart";
+import { Credits } from "../workspace/credits";
 import { SetupPanel } from "./setup-panel";
 import { MarketIntelligence } from "./market-intelligence";
 import { supported } from "@/lib/market-intelligence";
@@ -123,6 +124,7 @@ export default function Terminal({
         <Chat />
       </div>
       {view === "strategies" && <Lab />}
+      {view === "credits" && <Credits />}
       {view === "analytics" && <Analytics />}
       {["health", "risk"].includes(view) && (
         <>

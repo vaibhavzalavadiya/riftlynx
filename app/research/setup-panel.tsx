@@ -9,26 +9,8 @@ type Report = {
   at:number; reason:string; prediction:Prediction|null; rows?:Prediction[]|null; locked?:boolean;
   trends:ReturnType<typeof trend>[]; mark?:number; book?:number; trade?:number; buy?:number; count:number;
 };
-type Costs = {at:number; daily:number|null; monthly:number|null; total:number|null; remaining:number|null};
 const stamp = (ms:number) => new Date(ms).toISOString().slice(5,16).replace("T"," ")+" UTC";
 const money = (n:number|null, places=2) => n==null ? "Unavailable" : (n<0?"−":"")+"$"+Math.abs(n).toFixed(places);
-
-function Billing() {
-  const {data,failed,reload}=useResource<Costs>("/api/research/costs",300000);
-  return <div className="billing">
-    <div className="between wrap"><strong>AI cost monitor</strong>
-      <button className="text-link" onClick={reload}>Refresh usage</button></div>
-    {failed ? <small>Usage unavailable</small> : !data ? <small>Checking usage…</small> : <>
-      <div className="readings">
-        <div>Today<b>{money(data.daily,5)}</b></div>
-        <div>This month<b>{money(data.monthly,5)}</b></div>
-        <div>Key lifetime<b>{money(data.total,4)}</b></div>
-        <div>Account left<b>{money(data.remaining,4)}</b></div>
-      </div>
-      <small>OpenRouter · {stamp(data.at)} · Usage includes all apps sharing this key. Balance is account-wide.</small>
-    </>}
-  </div>;
-}
 
 function History({rows,at}:{rows:Prediction[];at:number}) {
   const [limit,setLimit]=useState(8);
@@ -93,9 +75,8 @@ export function SetupPanel({symbol}:{symbol:SymbolKey}) {
         <button className="text-link" onClick={reload}>Refresh data</button>
       </div>
       <small>Momentum over four closed candles · {p?"15m close confirmation · Expires "+stamp(p.until):"Tracker samples every 15 minutes"}</small>
-      {data.locked ? <p><a href="/owner" className="text-link">Owner sign-in · Accuracy, paper journal and AI costs</a></p> : <>
+      {data.locked ? <p><a href="/owner" className="text-link">Owner sign-in · Accuracy and paper journal</a></p> : <>
         {data.rows?<History rows={data.rows} at={data.at}/>:<p>History unavailable</p>}
-        <Billing/>
       </>}
     </>}
   </section>;

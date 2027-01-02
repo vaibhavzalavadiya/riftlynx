@@ -23,6 +23,7 @@ import {
   Sparkles,
   Star,
   X,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -48,6 +49,7 @@ const groups: { title: string; items: Item[] }[] = [
       ["signals", "Signals", Radar],
       ["narratives", "Narratives", BookOpen],
       ["ask", "Ask AI", Sparkles],
+      ["credits", "AI Credits", Wallet],
     ],
   },
   {
