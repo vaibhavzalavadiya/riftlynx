@@ -200,3 +200,15 @@ test("synchronized index moves separate common repricing from a local premium", 
   assert.match(analyzeFlow(s.view(null, now + 20000)).reference, /lagged/);
   assert.equal(analyzeFlow(s.view(null, now + 70000)).reference, null);
 });
+
+test("thin markets retain recent trades without stale volume or duplicate session CVD", async()=>{
+  const raw=data();
+  raw.trades=[trade(60,false,99,1000),trade(1,true,100,7)];
+  const snap=await read(raw);
+  assert.equal(snap.tape.delta,7);
+  const session=flowSession(symbol);
+  session.ingest(liveTrade(now-20000,"m",3),now-20000);
+  assert.equal(session.view(snap,now).tape.delta,7);
+  assert.equal(session.view(snap,now).cvd,-3);
+  assert.equal(session.view(snap,now+61000).tape,null);
+});

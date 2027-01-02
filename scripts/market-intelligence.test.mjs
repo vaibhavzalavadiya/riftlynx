@@ -40,3 +40,30 @@ test("next direction requires agreement and keeps breakout levels tied to closed
   assert.equal(outlook(frames,60).side,"No clear side");
   assert.equal(outlook(frames.map(t=>({...t,changePct:-1})),40).side,"Downside lean");
 });
+
+import {propose,track,outcome} from "../lib/paper.ts";
+import clock from "../cloudflare/paper-clock.mjs";
+test("paper scenarios abstain on thin flow and preserve original predictions",()=>{
+  const at=1800000000000, until=at+3600000;
+  const scenario={side:"Upside lean",upper:102,lower:95,until,reason:"Aligned"};
+  assert.equal(propose(at,100,scenario,4).prediction,null);
+  assert.equal(propose(at,103,scenario,8).prediction,null);
+  const p=propose(at,100,scenario,8).prediction;
+  assert.equal(p.trigger,102);
+  const rows=track([p],{...p,reference:101},{[until]:104},at);
+  assert.deepEqual(rows,[p]);
+  assert.equal(outcome(rows[0],at),"Pending");
+  assert.equal(outcome(track(rows,null,{[until+900000]:105},until+900000)[0],until),"No close");
+  assert.equal(outcome(track(rows,null,{[until]:101},until)[0],until),"Correct");
+  assert.equal(outcome({...p,side:"Down",final:101},until),"Miss");
+  assert.equal(outcome({...p,final:100},until),"Flat");
+});
+test("scheduled paper checks only call three fixed setup endpoints",async()=>{
+  const calls=[];
+  await clock.scheduled({}, {CRON_SECRET:"test",RIFTLYNX:{fetch:async(url,opts)=>{
+    calls.push(new URL(url).pathname+new URL(url).search);
+    assert.equal(opts.method,"POST");
+    return Response.json({saved:0});
+  }}});
+  assert.deepEqual(calls,["BTCUSD","XAUTUSD","OILUSD"].map(s=>"/api/research/setups?symbol="+s));
+});

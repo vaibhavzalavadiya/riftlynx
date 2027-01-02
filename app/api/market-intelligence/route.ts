@@ -1,10 +1,9 @@
 import { allowOwner, unauthorized } from "@/lib/access";
-import { deltaDetail, fetchBars } from "@/lib/delta";
-import { readFlow } from "@/lib/market-flow";
+import { measurements } from "@/lib/measurements";
 import { supabaseAdmin } from "@/lib/supabase";
 import { openRouterAttribution } from "@/lib/brand";
-import { outlook, direction, freshFlow, headlines, instruments, intervals, supported, trend,
-  type Interval, type SymbolKey, type Brief } from "@/lib/market-intelligence";
+import { outlook, direction, freshFlow, headlines, instruments, supported,
+  type SymbolKey, type Brief } from "@/lib/market-intelligence";
 
 const headers = { "Cache-Control": "private, no-store" };
 const fail = (error: string, status = 503) => Response.json({error}, {status,headers});
@@ -34,14 +33,9 @@ export async function POST(request: Request) {
   if (!supported(symbol)) return fail("Choose Bitcoin, Gold or Crude oil.", 400);
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return fail("AI is unavailable. No analysis requested.");
-  const start = Date.now(), now = Math.floor(start / 1000);
-  const [market, trends, stories] = await Promise.all([
-    readFlow(symbol, deltaDetail),
-    Promise.all((Object.keys(intervals) as Interval[]).map(async resolution => {
-      const step = intervals[resolution];
-      const bars = await fetchBars({symbol,resolution}, Math.floor(now/step)*step-5*step, now, now, fetch).catch(()=>null);
-      return bars && trend(bars,resolution,now);
-    })),
+  const start = Date.now();
+  const [{market, trends}, stories] = await Promise.all([
+    measurements(symbol,start),
     readNews(symbol,start).catch(()=>null),
   ]);
   const flow = freshFlow(market, Date.now());

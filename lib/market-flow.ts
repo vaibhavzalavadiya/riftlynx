@@ -124,7 +124,9 @@ export async function readFlow(symbol: string, read: typeof deltaDetail, clock =
       const buy = row.buyer_role === "taker" && row.seller_role === "maker";
       const sell = row.seller_role === "taker" && row.buyer_role === "maker";
       if (row.symbol !== symbol || (!buy && !sell)) throw new Error("Unknown taker");
-      add(buckets, { at: timestamp(row.timestamp, now), price: positive(row.price), size: positive(row.size), buy });
+      const at = timestamp(row.timestamp, now);
+      if (at <= now - WINDOW) continue;
+      add(buckets, { at, price: positive(row.price), size: positive(row.size), buy });
     }
     return summarize(buckets);
   });
@@ -225,6 +227,9 @@ export function flowSession(symbol: string) {
       if (snapshot?.symbol !== symbol) snapshot = null;
       for (const t of buckets.keys()) if (t <= now - WINDOW) buckets.delete(t);
       const live = summarize(buckets);
+      const rest = snapshot?.tape;
+      const fallback = rest && now - rest.at < WINDOW ? rest : null;
+      const useLive = !!live && (!fallback || live.at >= fallback.at || now - live.at < 15000);
       if (snapshot?.position) positions.push(snapshot.position);
       if (snapshot?.depth) books.push(snapshot.depth);
       const { last: current, first: previous, seconds } = positions.pair();
@@ -242,7 +247,7 @@ export function flowSession(symbol: string) {
         funding: latest(funding, snapshot?.funding ?? null), position: current, trend,
         valuation: snapshot?.position && snapshot.oiUsd !== null
           ? { at: snapshot.position.at, usd: snapshot.oiUsd } : null,
-        tape: live ?? snapshot?.tape ?? null, live: !!live, since, prints, cvd, rejected };
+        tape: useLive ? live : fallback, live: useLive, since, prints, cvd, rejected };
     },
   };
 }

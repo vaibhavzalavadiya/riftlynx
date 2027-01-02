@@ -101,6 +101,7 @@ export function useFlow({ symbol, initial, stream }: Props) {
         connected &&
         fresh(view.position, now, 20) &&
         fresh(view.depth, now, 15) &&
+        fresh(view.tape, now, 15) &&
         fresh(view.funding, now, 90)
           ? 60000
           : 15000;

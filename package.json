@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently \"next dev\" \"node scripts/vps-runner.js\"",
+    "dev": "next dev --hostname 127.0.0.1",
     "dev:research": "next dev --hostname 127.0.0.1",
     "test:research": "node --experimental-strip-types --test scripts/delta.test.mjs scripts/volume-scanner.test.mjs scripts/research.test.mjs scripts/market-flow.test.mjs scripts/cloudflare.test.mjs scripts/vps-collector.test.mjs scripts/market-intelligence.test.mjs",
     "build": "next build",
